@@ -23,7 +23,7 @@ messaging.onBackgroundMessage((payload) => {
   console.log('[SW] Background message received:', payload);
 });
 
-const CACHE_NAME = 'consistency-cache-v155'; // Bumped for theme-aware Dev Hub Load More buttons
+const CACHE_NAME = 'consistency-cache-v157'; // Bumped for photo delete rollback on failure
 const STATIC_ASSETS = [
   '/',
   'index.html',

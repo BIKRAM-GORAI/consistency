@@ -453,18 +453,16 @@ const deleteAchievement = async (req, res) => {
       return res.status(403).json({ message: 'Access denied. You can only delete your own achievements.' });
     }
 
+    const photosToDelete = (achievement.photos || []).map(p => p.publicId).filter(Boolean);
     const deletedPhotosCount = achievement.photos ? achievement.photos.length : 0;
-    if (achievement.photos && achievement.photos.length > 0) {
-      const { deleteFromAchievementCloudinary } = require('../config/cloudinary');
-      for (const p of achievement.photos) {
-        if (p.publicId) {
-          await deleteFromAchievementCloudinary(p.publicId);
-        }
-      }
-    }
 
     await Achievement.findByIdAndDelete(req.params.id);
     res.json({ message: 'Achievement deleted', deletedPhotosCount });
+
+    if (photosToDelete.length > 0) {
+      const { deleteFromAchievementCloudinary } = require('../config/cloudinary');
+      Promise.allSettled(photosToDelete.map(pid => deleteFromAchievementCloudinary(pid))).catch(() => {});
+    }
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
@@ -490,20 +488,22 @@ const deletePhotoFromAchievement = async (req, res) => {
     if (photoIndex === -1) return res.status(404).json({ message: 'Photo not found in achievement' });
 
     const photoToDelete = achievement.photos[photoIndex];
-    if (photoToDelete.publicId) {
-      const { deleteFromAchievementCloudinary } = require('../config/cloudinary');
-      await deleteFromAchievementCloudinary(photoToDelete.publicId);
-    }
+    const publicIdToDelete = photoToDelete.publicId;
 
     achievement.photos.splice(photoIndex, 1);
 
     if (achievement.photos.length === 0 && achievement.type === 'photo') {
       await Achievement.findByIdAndDelete(id);
-      return res.json({ message: 'Photo deleted and empty achievement removed', deletedAchievementId: id });
+      res.json({ message: 'Photo deleted and empty achievement removed', deletedAchievementId: id });
+    } else {
+      await achievement.save();
+      res.json(sanitizeAchievement(achievement));
     }
 
-    await achievement.save();
-    res.json(sanitizeAchievement(achievement));
+    if (publicIdToDelete) {
+      const { deleteFromAchievementCloudinary } = require('../config/cloudinary');
+      deleteFromAchievementCloudinary(publicIdToDelete).catch(() => {});
+    }
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
   }

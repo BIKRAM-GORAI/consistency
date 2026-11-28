@@ -1875,39 +1875,29 @@ async function saveLightboxDetails() {
   }
 }
 
-async function deleteActiveLightboxPhoto() {
-  if (!activeLightboxData || !activeLightboxData.achId || !activeLightboxData.photoId) return;
-  if (!confirm('Delete this photo? This cannot be undone.')) return;
-
-  const { achId, photoId } = activeLightboxData;
-  const delBtn = document.getElementById('lightbox-delete-btn');
-  if (delBtn) { delBtn.disabled = true; delBtn.textContent = 'Deleting...'; }
-
-  // Optimistically restore quota in UI immediately based on env limit
-  const curLimit = achPhotoQuota.limit || 3;
-  achPhotoQuota.used = Math.max(0, (achPhotoQuota.used || 0) - 1);
-  achPhotoQuota.remaining = Math.max(0, curLimit - achPhotoQuota.used);
-  updatePhotoQuotaUI();
-
-  try {
-    const res = await apiFetch(`${window.API}/api/achievements/${achId}/photos/${photoId}`, {
-      method: 'DELETE'
-    });
-
-    closeModal('modal-photo-lightbox');
-
-    if (res.deletedAchievementId) {
-      window.allAchievements = window.allAchievements.filter(a => String(a._id) !== String(achId));
-      if (window.localDb) await window.localDb.achievements.delete(achId);
+/** Restore achievement + quota UI if background server deletion fails */
+function rollbackDeletedPhotoUI(prevAchSnapshot, prevQuota, dayId = null) {
+  if (prevQuota) {
+    Object.assign(achPhotoQuota, prevQuota);
+    updatePhotoQuotaUI();
+  }
+  if (prevAchSnapshot) {
+    const idx = (window.allAchievements || []).findIndex(a => String(a._id) === String(prevAchSnapshot._id));
+    if (idx >= 0) {
+      window.allAchievements[idx] = prevAchSnapshot;
     } else {
-      const idx = window.allAchievements.findIndex(a => String(a._id) === String(achId));
-      if (idx >= 0) {
-        window.allAchievements[idx] = res;
-        if (window.localDb) await window.localDb.achievements.put(res);
-      }
+      window.allAchievements = [prevAchSnapshot, ...(window.allAchievements || [])];
     }
-
-    // Refresh UI for all day cards
+    if (window.localDb) window.localDb.achievements.put(prevAchSnapshot).catch(() => {});
+  }
+  const targetDayId = dayId || prevAchSnapshot?.dayId;
+  if (targetDayId) {
+    const cardEl = document.getElementById(`day-card-${targetDayId}`);
+    if (cardEl) {
+      const achs = window.allAchievements.filter(a => String(a.dayId) === String(targetDayId));
+      renderDayAchievements(targetDayId, achs, cardEl);
+    }
+  } else {
     (window.allDays || []).forEach(day => {
       const cardEl = document.getElementById(`day-card-${day._id}`);
       if (cardEl) {
@@ -1915,21 +1905,66 @@ async function deleteActiveLightboxPhoto() {
         renderDayAchievements(day._id, achs, cardEl);
       }
     });
+  }
+  if (document.getElementById('page-achievements')?.classList.contains('active')) {
+    renderAchievements();
+  }
+  renderAchSelectedPhotosPreview();
+}
 
-    if (document.getElementById('page-achievements')?.classList.contains('active')) {
-      renderAchievements();
+async function deleteActiveLightboxPhoto() {
+  if (!activeLightboxData || !activeLightboxData.achId || !activeLightboxData.photoId) return;
+  if (!confirm('Delete this photo? This cannot be undone.')) return;
+
+  const { achId, photoId } = activeLightboxData;
+  const targetAch = window.allAchievements.find(a => String(a._id) === String(achId));
+  const prevAchSnapshot = targetAch ? JSON.parse(JSON.stringify(targetAch)) : null;
+  const prevQuota = { ...achPhotoQuota };
+
+  // Optimistically close lightbox and update state/UI immediately
+  closeModal('modal-photo-lightbox');
+
+  const curLimit = achPhotoQuota.limit || 3;
+  achPhotoQuota.used = Math.max(0, (achPhotoQuota.used || 0) - 1);
+  achPhotoQuota.remaining = Math.max(0, curLimit - achPhotoQuota.used);
+  updatePhotoQuotaUI();
+
+  const remainingPhotos = (targetAch?.photos || []).filter(p => String(p._id) !== String(photoId));
+
+  if (remainingPhotos.length === 0) {
+    window.allAchievements = window.allAchievements.filter(a => String(a._id) !== String(achId));
+    if (window.localDb) window.localDb.achievements.delete(achId).catch(() => {});
+  } else if (targetAch) {
+    targetAch.photos = remainingPhotos;
+    if (window.localDb) window.localDb.achievements.put(targetAch).catch(() => {});
+  }
+
+  (window.allDays || []).forEach(day => {
+    const cardEl = document.getElementById(`day-card-${day._id}`);
+    if (cardEl) {
+      const achs = window.allAchievements.filter(a => String(a.dayId) === String(day._id));
+      renderDayAchievements(day._id, achs, cardEl);
     }
+  });
 
-    // Re-render photo slots preview so deleted box drops count until limit
-    renderAchSelectedPhotosPreview();
+  if (document.getElementById('page-achievements')?.classList.contains('active')) {
+    renderAchievements();
+  }
 
-    showToast(achPhotoQuota.remaining > 0 ? 'Photo deleted! Daily quota freed up. ♻️' : 'Photo deleted.', 'success');
-    await fetchAchievementPhotoQuota(true);
+  renderAchSelectedPhotosPreview();
+  showToast(achPhotoQuota.remaining > 0 ? 'Photo deleted! Daily quota freed up. ♻️' : 'Photo deleted.', 'success');
+
+  // Sync deletion with server in background; roll back if server/network fails
+  try {
+    await apiFetch(`${window.API}/api/achievements/${achId}/photos/${photoId}`, {
+      method: 'DELETE'
+    });
+    fetchAchievementPhotoQuota(true).catch(() => {});
   } catch (err) {
-    showToast(err.message || 'Failed to delete photo.', 'error');
-    fetchAchievementPhotoQuota(true);
-  } finally {
-    if (delBtn) { delBtn.disabled = false; delBtn.innerHTML = '<i data-lucide="trash-2" style="width: 14px; height: 14px;"></i> Delete Photo'; }
+    console.warn('Lightbox delete photo server sync error:', err);
+    rollbackDeletedPhotoUI(prevAchSnapshot, prevQuota);
+    showToast(err.message || 'Server/network error — photo could not be deleted.', 'error');
+    fetchAchievementPhotoQuota(true).catch(() => {});
   }
 }
 
@@ -1938,6 +1973,8 @@ async function deletePhotoFromCard(achId, photoId, dayId) {
   if (!confirm('Delete this photo? This cannot be undone.')) return;
 
   const targetAch = window.allAchievements.find(a => String(a._id) === String(achId));
+  const prevAchSnapshot = targetAch ? JSON.parse(JSON.stringify(targetAch)) : null;
+  const prevQuota = { ...achPhotoQuota };
   const remainingPhotos = (targetAch?.photos || []).filter(p => String(p._id) !== String(photoId));
 
   // Instantly restore quota count in UI based on env limit
@@ -1970,17 +2007,20 @@ async function deletePhotoFromCard(achId, photoId, dayId) {
   showToast(achPhotoQuota.remaining > 0 ? 'Photo deleted! Daily quota freed up. ♻️' : 'Photo deleted.', 'success');
 
   try {
-    if (navigator.onLine) {
-      if (remainingPhotos.length === 0) {
-        await apiFetch(`${window.API}/api/achievements/${achId}`, { method: 'DELETE' });
-      } else {
-        await apiFetch(`${window.API}/api/achievements/${achId}/photos/${photoId}`, { method: 'DELETE' });
-      }
-      await fetchAchievementPhotoQuota(true);
+    if (!navigator.onLine) {
+      throw new Error('Network offline — photo could not be deleted.');
     }
+    if (remainingPhotos.length === 0) {
+      await apiFetch(`${window.API}/api/achievements/${achId}`, { method: 'DELETE' });
+    } else {
+      await apiFetch(`${window.API}/api/achievements/${achId}/photos/${photoId}`, { method: 'DELETE' });
+    }
+    fetchAchievementPhotoQuota(true).catch(() => {});
   } catch (err) {
     console.warn('Delete photo server sync error:', err);
-    fetchAchievementPhotoQuota(true);
+    rollbackDeletedPhotoUI(prevAchSnapshot, prevQuota, dayId);
+    showToast(err.message || 'Server/network error — photo could not be deleted.', 'error');
+    fetchAchievementPhotoQuota(true).catch(() => {});
   }
 }
 
