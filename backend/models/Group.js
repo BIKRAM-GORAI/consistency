@@ -70,6 +70,8 @@ const GroupSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+GroupSchema.index({ members: 1 });
+
 GroupSchema.statics.updateOwnerBlacklistStatus = async function(ownerId, isBlacklisted) {
   if (isBlacklisted) {
     // Only set ownerBlacklistedAt if it is not already set

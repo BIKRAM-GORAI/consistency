@@ -26,5 +26,6 @@ const reviewSchema = new mongoose.Schema({
 });
 
 reviewSchema.index({ createdAt: -1 });
+reviewSchema.index({ email: 1 });
 
 module.exports = mongoose.model('Review', reviewSchema);

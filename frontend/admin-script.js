@@ -128,10 +128,31 @@ window.onpopstate = function () {
   }
 };
 
+function escAdminHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getAdminOptimizedThumb(photo) {
+  const raw = photo?.thumbnailUrl || photo?.url || '';
+  if (!raw) return '';
+  // Request a small (~320px) eco-quality thumbnail from Cloudinary so the admin panel
+  // never downloads full-resolution photos unless the admin explicitly opens one.
+  if (raw.includes('res.cloudinary.com') && raw.includes('/upload/')) {
+    return raw.replace(/\/upload\/(?:[^/]+\/)?(v\d+\/)/, '/upload/c_limit,w_320,q_auto:eco,f_auto/$1');
+  }
+  return raw;
+}
+
 function openImagePreview(url) {
   if (!url) return;
   const modal = document.getElementById('image-modal');
   const img = document.getElementById('modal-img');
+  img.src = '';
   img.src = url;
   modal.style.display = 'flex';
 }
@@ -1063,20 +1084,116 @@ function showUserTab(tab) {
         `).join('') : '<p>No daily cards found.</p>'}
       `;
       break;
-    case 'ach':
-      html = achievements.length ? achievements.map(a => `
-        <div id="ach-card-${a._id}" style="padding:16px; border:3px solid #000; margin-bottom:16px; background:#fff; border-radius:12px; box-shadow: 4px 4px 0 #000;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div style="font-weight:900; font-size: 16px;">${a.title}</div>
-            <div style="display:flex; gap:10px;">
-              <button class="btn-save" style="padding:6px 16px; font-size:12px; flex:none; background: var(--yellow); color: #000; box-shadow: 2px 2px 0 #000;" onclick="openEditAchievement('${a._id}')">Edit</button>
-              <button class="btn-delete" style="padding:6px 16px; font-size:12px; flex:none; box-shadow: 2px 2px 0 #000;" onclick="adminDeleteAchievement('${a._id}')">Delete</button>
+    case 'ach': {
+      if (!achievements.length) {
+        html = '<p>No achievements found.</p>';
+        break;
+      }
+
+      // Group achievements by normalized YYYY-MM-DD date in descending order (newest first)
+      const byDate = new Map();
+      achievements.forEach(a => {
+        const dStr = a.date ? String(a.date).slice(0, 10) : new Date(a.createdAt || Date.now()).toISOString().slice(0, 10);
+        if (!byDate.has(dStr)) byDate.set(dStr, []);
+        byDate.get(dStr).push(a);
+      });
+      const sortedDates = Array.from(byDate.keys()).sort((a, b) => b.localeCompare(a));
+
+      const headerBar = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; padding-bottom:10px; border-bottom:2px dashed #cbd5e1;">
+          <div style="font-size:12px; font-weight:800; color:#475569;">${sortedDates.length} Day${sortedDates.length === 1 ? '' : 's'} • ${achievements.length} Achievement Record${achievements.length === 1 ? '' : 's'}</div>
+          <button type="button" onclick="window.refreshAdminUserAchievements()" style="padding:6px 12px; font-size:11.5px; font-weight:800; border:2px solid #000; border-radius:8px; cursor:pointer; background:#f8fafc; color:#000; box-shadow:2px 2px 0 #000;">↻ Refresh</button>
+        </div>
+      `;
+
+      const cardsHtml = sortedDates.map(dStr => {
+        const dayItems = byDate.get(dStr) || [];
+        const textItems = dayItems.filter(a => a.type !== 'photo' && (!Array.isArray(a.photos) || a.photos.length === 0));
+        const photoItems = dayItems.filter(a => a.type === 'photo' || (Array.isArray(a.photos) && a.photos.length > 0));
+        const dateLabel = new Date(dStr + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+
+        // Top Box: Text & Link Achievements (each item in its own row with Edit + Delete)
+        const textBoxHtml = textItems.length ? `
+          <div style="border:2px solid #000; border-radius:10px; padding:12px; background:#f8fafc; margin-top:12px;">
+            <div style="font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; color:#334155; margin-bottom:10px;">🏆 Text &amp; Links (${textItems.length})</div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              ${textItems.map(a => {
+                const allLinks = [
+                  ...(Array.isArray(a.links) ? a.links : []),
+                  ...(a.link ? [a.link] : []),
+                  ...(a.proofUrl ? [a.proofUrl] : [])
+                ].map(u => String(u || '').trim()).filter((u, idx, arr) => u && arr.indexOf(u) === idx);
+
+                const linksHtml = allLinks.length ? `
+                  <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
+                    ${allLinks.map(u => `<a href="${escAdminHtml(u)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:700; color:#2563eb; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:6px; padding:2px 8px; text-decoration:none; word-break:break-all;">🔗 ${escAdminHtml(u)}</a>`).join('')}
+                  </div>
+                ` : '';
+
+                return `
+                  <div id="ach-card-${a._id}" style="padding:10px 12px; border:2px solid #000; border-radius:8px; background:#fff;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+                      <div style="min-width:0; flex:1;">
+                        <div style="font-weight:900; font-size:14px; color:#0f172a; word-break:break-word;">${escAdminHtml(a.title || 'Untitled Achievement')}</div>
+                        ${a.description ? `<p style="font-size:12.5px; color:#475569; margin:4px 0 0 0; line-height:1.45; word-break:break-word;">${escAdminHtml(a.description)}</p>` : ''}
+                        ${linksHtml}
+                      </div>
+                      <div style="display:flex; gap:6px; flex-shrink:0;">
+                        <button class="btn-save" style="padding:5px 12px; font-size:11.5px; flex:none; background: var(--yellow); color: #000; box-shadow: 2px 2px 0 #000;" onclick="openEditAchievement('${a._id}')">Edit</button>
+                        <button class="btn-delete" style="padding:5px 12px; font-size:11.5px; flex:none; box-shadow: 2px 2px 0 #000;" onclick="adminDeleteAchievement('${a._id}')">Delete</button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
             </div>
           </div>
-          <div style="font-size:12px; color:#666; margin-top: 8px; font-weight: 700;">${new Date(a.date).toLocaleDateString()}</div>
-        </div>
-      `).join('') : '<p>No achievements found.</p>';
+        ` : '';
+
+        // Bottom Box: Photos (lazy-loaded thumbnails, click for full image, Delete only — no Edit)
+        const totalDayPhotos = photoItems.reduce((sum, a) => sum + (Array.isArray(a.photos) ? a.photos.length : 0), 0);
+        const photoBoxHtml = photoItems.length ? `
+          <div style="border:2px solid #000; border-radius:10px; padding:12px; background:#f8fafc; margin-top:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+              <div style="font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; color:#334155;">📷 Photos (${totalDayPhotos})</div>
+              ${photoItems.length === 1 ? `<button class="btn-delete" style="padding:4px 10px; font-size:11px; flex:none; box-shadow:1.5px 1.5px 0 #000;" onclick="adminDeleteAchievement('${photoItems[0]._id}')">Delete All Photos</button>` : ''}
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:10px;">
+              ${photoItems.flatMap(a => (Array.isArray(a.photos) ? a.photos : []).map((p, pIdx) => {
+                const fullUrl = p.url || p.thumbnailUrl || '';
+                const thumbUrl = getAdminOptimizedThumb(p);
+                return `
+                  <div style="border:2px solid #000; border-radius:10px; overflow:hidden; background:#fff; display:flex; flex-direction:column;">
+                    <div onclick="openImagePreview('${escAdminHtml(fullUrl)}')" title="Click to load full-size photo" style="position:relative; height:110px; background:#e2e8f0; cursor:zoom-in; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+                      <img src="${escAdminHtml(thumbUrl)}" alt="Achievement photo ${pIdx + 1}" loading="lazy" decoding="async" style="width:100%; height:100%; object-fit:cover; display:block;" />
+                      <span style="position:absolute; bottom:6px; right:6px; background:rgba(0,0,0,0.75); color:#fff; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px;">🔍 Full</span>
+                    </div>
+                    <div style="padding:7px; display:flex; flex-direction:column; gap:6px; font-size:11px; flex:1;">
+                      <a href="${escAdminHtml(fullUrl)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb; font-weight:700; text-decoration:none; word-break:break-all; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden;" title="${escAdminHtml(fullUrl)}">🔗 ${escAdminHtml(fullUrl)}</a>
+                      <button class="btn-delete" style="margin-top:auto; padding:4px 8px; font-size:11px; width:100%; box-shadow:1.5px 1.5px 0 #000;" onclick="adminDeleteAchievementPhoto('${a._id}', '${p._id}')">Delete Photo</button>
+                    </div>
+                  </div>
+                `;
+              })).join('')}
+            </div>
+          </div>
+        ` : '';
+
+        return `
+          <div style="padding:16px; border:3px solid #000; margin-bottom:16px; background:#fff; border-radius:12px; box-shadow:4px 4px 0 #000;">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; border-bottom:2px solid #e2e8f0;">
+              <div style="font-weight:900; font-size:15px; font-family:'Space Grotesk',sans-serif;">📅 ${escAdminHtml(dateLabel)}</div>
+              <div style="font-size:11px; font-weight:800; color:#64748b;">${dStr}</div>
+            </div>
+            ${textBoxHtml}
+            ${photoBoxHtml}
+          </div>
+        `;
+      }).join('');
+
+      html = `${headerBar}${cardsHtml}`;
       break;
+    }
     case 'goals':
       html = goals.length ? goals.map(g => `
         <div id="goal-card-${g._id}" style="padding:16px; border:3px solid #000; margin-bottom:16px; background:#fff; border-radius:12px; box-shadow: 4px 4px 0 #000;">
@@ -1267,8 +1384,19 @@ async function adminDeleteDay(dayId) {
   } catch (err) { console.error(err); }
 }
 
+window.setAdminAchSubTab = function(subTab) {
+  window._adminAchSubTab = subTab;
+  showUserTab('ach');
+};
+
+window.refreshAdminUserAchievements = async function() {
+  if (!currentUserDetail) return;
+  if (currentUserDetail._loaded) currentUserDetail._loaded.ach = false;
+  await lazyLoadAdminUserTab('ach');
+};
+
 async function adminDeleteAchievement(id) {
-  if (!confirm('Delete this achievement?')) return;
+  if (!confirm('Are you sure you want to delete this achievement? This will permanently remove the achievement and any attached photos.')) return;
   try {
     const res = await fetch(`${API}/api/admin/achievements/${id}`, {
       method: 'DELETE',
@@ -1277,6 +1405,30 @@ async function adminDeleteAchievement(id) {
     if (res.ok) {
       currentUserDetail.achievements = currentUserDetail.achievements.filter(a => a._id !== id);
       showUserTab('ach');
+    } else {
+      const data = await res.json().catch(() => ({}));
+      alert(data.message || 'Failed to delete achievement');
+    }
+  } catch (err) { console.error(err); }
+}
+
+async function adminDeleteAchievementPhoto(achId, photoId) {
+  if (!confirm('Are you sure you want to permanently delete this photo from the achievement?')) return;
+  try {
+    const res = await fetch(`${API}/api/admin/achievements/${achId}/photos/${photoId}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      if (data.deletedAchievement) {
+        currentUserDetail.achievements = currentUserDetail.achievements.filter(a => a._id !== achId);
+      } else if (data.achievement) {
+        currentUserDetail.achievements = currentUserDetail.achievements.map(a => a._id === achId ? data.achievement : a);
+      }
+      showUserTab('ach');
+    } else {
+      alert(data.message || 'Failed to delete photo');
     }
   } catch (err) { console.error(err); }
 }
@@ -1541,25 +1693,51 @@ async function saveAdminGoal(goalId) {
 function openEditAchievement(achId) {
   const a = currentUserDetail.achievements.find(x => x._id === achId);
   const card = document.getElementById(`ach-card-${achId}`);
-  if (!card) return;
+  if (!card || !a) return;
+
+  const existingLinks = [
+    ...(Array.isArray(a.links) ? a.links : []),
+    ...(a.link ? [a.link] : []),
+    ...(a.proofUrl ? [a.proofUrl] : [])
+  ].map(u => String(u || '').trim()).filter((u, idx, arr) => u && arr.indexOf(u) === idx);
+
+  const photosPreview = (Array.isArray(a.photos) && a.photos.length) ? `
+    <div class="form-group">
+      <label>Attached Photos (${a.photos.length})</label>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        ${a.photos.map(p => {
+          const fullUrl = p.url || p.thumbnailUrl || '';
+          const thumbUrl = getAdminOptimizedThumb(p);
+          return `
+            <div style="border:2px solid #000; border-radius:8px; padding:4px; background:#f8fafc; width:96px; text-align:center;">
+              <img src="${escAdminHtml(thumbUrl)}" loading="lazy" onclick="openImagePreview('${escAdminHtml(fullUrl)}')" style="width:100%; height:64px; object-fit:cover; border-radius:4px; cursor:zoom-in;" />
+              <a href="${escAdminHtml(fullUrl)}" target="_blank" rel="noopener noreferrer" style="display:block; font-size:10px; font-weight:700; color:#2563eb; margin-top:4px; text-decoration:none;">Open URL ↗</a>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  ` : '';
+
   card.innerHTML = `
     <div class="form-group">
       <label>Title</label>
-      <input type="text" id="edit-ach-title" value="${a.title}">
+      <input type="text" id="edit-ach-title" value="${escAdminHtml(a.title || '')}">
     </div>
     <div class="form-group">
       <label>Description</label>
-      <input type="text" id="edit-ach-desc" value="${a.description || ''}">
+      <input type="text" id="edit-ach-desc" value="${escAdminHtml(a.description || '')}">
     </div>
     <div class="form-group">
-      <label>Proof URL</label>
-      <input type="text" id="edit-ach-proof" value="${a.proofUrl || ''}">
+      <label>Proof URLs (one per line or comma-separated)</label>
+      <textarea id="edit-ach-links" rows="2" style="width:100%; padding:8px; border:2px solid #000; border-radius:6px; font-family:inherit; font-size:13px;">${escAdminHtml(existingLinks.join('\n'))}</textarea>
     </div>
     <div class="form-group">
       <label>Date</label>
       <input type="date" id="edit-ach-date" value="${new Date(a.date).toISOString().split('T')[0]}">
     </div>
-    <div style="display:flex; gap:12px; margin-top:24px;">
+    ${photosPreview}
+    <div style="display:flex; gap:12px; margin-top:20px;">
       <button class="btn-save" style="padding:10px 16px; flex:1;" onclick="saveAdminAchievement('${achId}')">Update Achievement</button>
       <button class="btn-cancel" style="padding:10px 16px; flex:1;" onclick="showUserTab('ach')">Cancel</button>
     </div>
@@ -1567,20 +1745,26 @@ function openEditAchievement(achId) {
 }
 
 async function saveAdminAchievement(achId) {
+  if (!confirm('Save changes to this achievement?')) return;
   const title = document.getElementById('edit-ach-title').value;
   const description = document.getElementById('edit-ach-desc').value;
-  const proofUrl = document.getElementById('edit-ach-proof').value;
+  const rawLinks = document.getElementById('edit-ach-links').value || '';
+  const links = rawLinks.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
   const date = document.getElementById('edit-ach-date').value;
 
   try {
     const res = await fetch(`${API}/api/admin/achievements/${achId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ title, description, proofUrl, date })
+      body: JSON.stringify({ title, description, links, link: links[0] || '', date })
     });
     if (res.ok) {
-      await openUserModal(currentUserDetail.user._id);
+      const updated = await res.json();
+      currentUserDetail.achievements = currentUserDetail.achievements.map(a => a._id === achId ? updated : a);
       showUserTab('ach');
+    } else {
+      const data = await res.json().catch(() => ({}));
+      alert(data.message || 'Failed to update achievement');
     }
   } catch (err) { console.error(err); }
 }

@@ -2038,6 +2038,8 @@ UserSchema.index({ showOnLeaderboard: 1, isBlacklisted: 1, isEmailVerified: 1, c
 UserSchema.index({ showOnLeaderboard: 1, isBlacklisted: 1, isEmailVerified: 1, highestStreak: -1, lastActiveAt: -1 });
 // Enforce global uniqueness on payment IDs to prevent double processing & race conditions
 UserSchema.index({ 'paymentHistory.paymentId': 1 }, { unique: true, sparse: true });
+// Optimize admin users list pagination & newest/oldest sorting
+UserSchema.index({ isBot: 1, createdAt: -1 });
 module.exports = mongoose.model("User", UserSchema);
 
 //! TOPIC: Compound Indexes (Leaderboard Optimization)

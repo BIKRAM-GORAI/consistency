@@ -67,6 +67,7 @@ router.patch('/goals/:id', authenticateAdmin, adminController.updateAdminGoal);
 router.delete('/goals/:id', authenticateAdmin, adminController.deleteAdminGoal);
 router.patch('/achievements/:id', authenticateAdmin, adminController.updateAdminAchievement);
 router.delete('/achievements/:id', authenticateAdmin, adminController.deleteAdminAchievement);
+router.delete('/achievements/:id/photos/:photoId', authenticateAdmin, adminController.deleteAdminAchievementPhoto);
 router.get('/groups', authenticateAdmin, adminController.getAdminGroups);
 router.patch('/groups/:id', authenticateAdmin, adminController.updateAdminGroup);
 router.patch('/groups/:id/icon', authenticateAdmin, adminController.updateAdminGroupIcon);

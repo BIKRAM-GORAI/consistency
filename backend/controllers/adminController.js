@@ -321,25 +321,47 @@ async function getAdminUsers(req, res) {
       };
     }
 
-    const totalCount = await User.countDocuments(filter);
+    const [totalCount, users] = await Promise.all([
+      User.countDocuments(filter),
+      User.find(filter)
+        .sort({ createdAt: sortOrder })
+        .skip(skip)
+        .limit(limit)
+        .select('name email username profilePicture isBlacklisted blacklistedUntil createdAt lastActiveAt lastLoginIp')
+        .lean()
+    ]);
+
     const totalPages = Math.ceil(totalCount / limit);
 
-    const users = await User.find(filter)
-      .sort({ createdAt: sortOrder })
-      .skip(skip)
-      .limit(limit)
-      .select('name email username profilePicture isBlacklisted blacklistedUntil createdAt lastActiveAt lastLoginIp');
+    let enhancedUsers = users;
+    if (users.length > 0) {
+      const userIds = users.map(u => u._id);
+      const emails = users.map(u => u.email).filter(Boolean);
 
-    // Enhance ONLY the 10 users inside the paginated slice (super fast!)
-    const enhancedUsers = await Promise.all(users.map(async (u) => {
-      const reviewCount = await Review.countDocuments({ email: u.email });
-      const groupCount = await Group.countDocuments({ members: u._id });
-      return { 
-        ...u.toObject(), 
-        reviewCount, 
-        groupCount 
-      };
-    }));
+      const [reviewAgg, groupAgg] = await Promise.all([
+        emails.length
+          ? Review.aggregate([
+              { $match: { email: { $in: emails } } },
+              { $group: { _id: '$email', count: { $sum: 1 } } }
+            ])
+          : [],
+        Group.aggregate([
+          { $match: { members: { $in: userIds } } },
+          { $unwind: '$members' },
+          { $match: { members: { $in: userIds } } },
+          { $group: { _id: '$members', count: { $sum: 1 } } }
+        ])
+      ]);
+
+      const reviewMap = new Map(reviewAgg.map(r => [r._id, r.count]));
+      const groupMap = new Map(groupAgg.map(g => [String(g._id), g.count]));
+
+      enhancedUsers = users.map(u => ({
+        ...u,
+        reviewCount: reviewMap.get(u.email) || 0,
+        groupCount: groupMap.get(String(u._id)) || 0
+      }));
+    }
 
     res.json({
       items: enhancedUsers,
@@ -801,9 +823,55 @@ async function generateAdminPreviewLink(req, res) {
  */
 async function deleteAdminAchievement(req, res) {
   try {
-    const ach = await Achievement.findByIdAndDelete(req.params.id);
+    const ach = await Achievement.findById(req.params.id);
     if (!ach) return res.status(404).json({ message: 'Achievement not found' });
+
+    if (Array.isArray(ach.photos) && ach.photos.length > 0) {
+      const { deleteFromAchievementCloudinary } = require('../config/cloudinary');
+      for (const p of ach.photos) {
+        const idOrUrl = p.publicId || p.url;
+        if (idOrUrl) {
+          try { await deleteFromAchievementCloudinary(idOrUrl); } catch (e) {}
+        }
+      }
+    }
+
+    await ach.deleteOne();
     res.json({ message: 'Achievement deleted' });
+  } catch (err) {
+    res.status(500).json({ message: 'Server error', error: err.message });
+  }
+}
+
+/**
+ * DELETE /api/admin/achievements/:id/photos/:photoId
+ */
+async function deleteAdminAchievementPhoto(req, res) {
+  try {
+    const { id, photoId } = req.params;
+    const ach = await Achievement.findById(id);
+    if (!ach) return res.status(404).json({ message: 'Achievement not found' });
+
+    const photo = (ach.photos || []).find(p => p._id.toString() === photoId);
+    if (!photo) return res.status(404).json({ message: 'Photo not found' });
+
+    const idOrUrl = photo.publicId || photo.url;
+    if (idOrUrl) {
+      try {
+        const { deleteFromAchievementCloudinary } = require('../config/cloudinary');
+        await deleteFromAchievementCloudinary(idOrUrl);
+      } catch (e) {}
+    }
+
+    ach.photos = ach.photos.filter(p => p._id.toString() !== photoId);
+
+    if (ach.type === 'photo' && ach.photos.length === 0) {
+      await ach.deleteOne();
+      return res.json({ message: 'Photo and empty photo achievement deleted', deletedAchievement: true });
+    }
+
+    await ach.save();
+    res.json({ message: 'Photo deleted', deletedAchievement: false, achievement: ach });
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
@@ -1260,6 +1328,7 @@ module.exports = {
   deleteAdminGoal,
   updateAdminAchievement,
   deleteAdminAchievement,
+  deleteAdminAchievementPhoto,
   generateAdminPreviewLink,
   getAdminGroups,
   removeGroupMember,
