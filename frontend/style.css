@@ -2720,9 +2720,10 @@ body.keyboard-visible #central-voice-btn-container {
 }
 
 /* ============================================================
-   ≥ 769px
+   ≥ 1181px
    ============================================================ */
-@media (min-width: 769px) {
+@media (min-width: 1181px) {
+  .bottom-nav-container,
   .bottom-nav { display: none !important; }
   .nav-actions { display: flex; }
 }
@@ -8120,7 +8121,12 @@ html #modal-notification-reader .modal-header .btn-ghost {
     padding: 0 !important;
   }
 
-  html #modal-notification-reader.modal-overlay .modal.notif-reader-modal .modal-header,
+  html #modal-notification-reader.modal-overlay .modal.notif-reader-modal .modal-header {
+    border-radius: 0 !important;
+    padding-top: calc(18px + env(safe-area-inset-top, 28px)) !important;
+    padding-bottom: 14px !important;
+  }
+
   html #modal-notification-reader.modal-overlay .modal.notif-reader-modal .modal-body {
     border-radius: 0 !important;
   }
@@ -8131,6 +8137,105 @@ html #modal-notification-reader .modal-header .btn-ghost {
 
   #desktop-notif-popup {
     display: none !important;
+  }
+}
+
+/* Native Android safe-area clearance for Notification Reader */
+body.native-android #modal-notification-reader.modal-overlay .modal.notif-reader-modal .modal-header {
+  padding-top: calc(18px + env(safe-area-inset-top, 28px)) !important;
+  padding-bottom: 14px !important;
+}
+
+/* Switch top nav actions to floating bottom nav whenever viewport is too narrow to fit all 9 tabs cleanly */
+@media (max-width: 1180px) {
+  .nav-actions {
+    display: none !important;
+  }
+
+  .bottom-nav-container {
+    display: block !important;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 300;
+    background: var(--bg-card);
+    border-top: var(--border);
+    box-shadow: 0 -4px 0 var(--black);
+    padding: 0;
+    padding-bottom: max(var(--bnav-bottom-offset, 0px), env(safe-area-inset-bottom, 0px));
+  }
+
+  .bottom-nav {
+    display: flex !important;
+    position: relative;
+    background: transparent;
+    border-top: none;
+    box-shadow: none;
+    padding: 8px 36px;
+    justify-content: safe center;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-behavior: smooth;
+  }
+
+  .bottom-nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    flex: 0 0 68px;
+    padding: 8px 4px;
+    border-radius: var(--r-sm);
+    border: none;
+    background: transparent;
+    color: var(--text-light);
+    font-size: 11px;
+    font-weight: 700;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+    transition: var(--t) var(--ease);
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+
+  .bottom-nav-btn .bnav-icon {
+    font-size: 20px;
+    line-height: 1;
+    transition: transform var(--t) var(--ease);
+  }
+
+  .bottom-nav-btn.active {
+    color: var(--black) !important;
+    background: var(--lime);
+    border: var(--border-2);
+    box-shadow: 2px 2px 0 var(--black);
+  }
+
+  .bottom-nav-btn.active .lucide {
+    color: var(--black) !important;
+  }
+
+  .bottom-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .page {
+    padding-bottom: 100px;
+  }
+
+  body.search-active .bottom-nav-container,
+  body.search-active .bottom-nav,
+  body.keyboard-visible .bottom-nav-container,
+  body.keyboard-visible .bottom-nav {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
 }
 
@@ -9253,7 +9358,7 @@ html #modal-notification-reader .modal-header .btn-ghost {
   display: none !important;
 }
 
-@media (min-width: 769px) {
+@media (min-width: 1181px) {
   .nav-actions {
     display: flex !important;
     align-items: center !important;
