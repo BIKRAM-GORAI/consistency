@@ -2944,3 +2944,29 @@
   color: #dc2626 !important;
 }
 
+/* ── Dev Hub Load More Button (Aurora Glass Pill) ── */
+[data-theme="premium-aurora"] .devhub-load-more-btn {
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  color: #4c1d95 !important;
+  border: 1.5px solid rgba(139, 92, 246, 0.28) !important;
+  border-radius: 9999px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 4px 14px rgba(109, 40, 217, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease !important;
+}
+
+[data-theme="premium-aurora"] .devhub-load-more-btn:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.12) !important;
+  border-color: rgba(124, 58, 237, 0.50) !important;
+  color: #3b0764 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 6px 20px rgba(109, 40, 217, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+[data-theme="premium-aurora"] .devhub-load-more-btn:active:not(:disabled) {
+  transform: translateY(0) !important;
+}
+
+

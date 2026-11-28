@@ -1477,7 +1477,7 @@ async function loadMediumPublicFeedFiltered(tag = '') {
         // Show load more button for cycling
         pubContainer.insertAdjacentHTML('beforeend', `
           <div id="medium-load-more-wrap" style="grid-column:1/-1; display:flex; justify-content:center; padding:10px 0;">
-            <button onclick="loadMoreMediumPublic()" style="padding:8px 24px; font-size:12px; font-weight:800; border:2px solid var(--black,#0a0a0a); border-radius:8px; background:var(--bg-card,#fff); color:var(--text); cursor:pointer; box-shadow:2px 2px 0 var(--black,#0a0a0a); transition:transform 0.1s;">
+            <button class="devhub-load-more-btn" onclick="loadMoreMediumPublic()">
               Load More
             </button>
           </div>`);
@@ -1519,7 +1519,7 @@ window.loadMoreMediumPublic = async function() {
       articles.forEach(a => { pubContainer.insertAdjacentHTML('beforeend', renderArticleCard(a, 'Medium')); });
       pubContainer.insertAdjacentHTML('beforeend', `
         <div id="medium-load-more-wrap" style="grid-column:1/-1; display:flex; justify-content:center; padding:10px 0;">
-          <button onclick="loadMoreMediumPublic()" style="padding:8px 24px; font-size:12px; font-weight:800; border:2px solid var(--black,#0a0a0a); border-radius:8px; background:var(--bg-card,#fff); color:var(--text); cursor:pointer; box-shadow:2px 2px 0 var(--black,#0a0a0a); transition:transform 0.1s;">
+          <button class="devhub-load-more-btn" onclick="loadMoreMediumPublic()">
             Load More
           </button>
         </div>`);
@@ -1667,7 +1667,7 @@ async function loadStackOverflowPublicFeed(tag = '', page = 1) {
       if (data.has_more) {
         container.insertAdjacentHTML('beforeend', `
           <div id="so-load-more-wrap" style="grid-column:1/-1; display:flex; justify-content:center; padding:10px 0;">
-            <button onclick="loadMoreStackOverflowPublic()" style="padding:8px 24px; font-size:12px; font-weight:800; border:2px solid var(--black,#0a0a0a); border-radius:8px; background:var(--bg-card,#fff); color:var(--text); cursor:pointer; box-shadow:2px 2px 0 var(--black,#0a0a0a); transition:transform 0.1s;">
+            <button class="devhub-load-more-btn" onclick="loadMoreStackOverflowPublic()">
               Load More
             </button>
           </div>`);
@@ -2048,7 +2048,7 @@ async function loadDevToPublicFeedFiltered(tag = '', page = 1) {
         publicArticles.forEach(a => { pubContainer.innerHTML += renderArticleCard(a, 'Dev.to'); });
         pubContainer.insertAdjacentHTML('beforeend', `
           <div id="devto-load-more-wrap" style="grid-column:1/-1; display:flex; justify-content:center; padding:10px 0;">
-            <button onclick="loadMoreDevToPublicFiltered()" style="padding:8px 24px; font-size:12px; font-weight:800; border:2px solid var(--black,#0a0a0a); border-radius:8px; background:var(--bg-card,#fff); color:var(--text); cursor:pointer; box-shadow:2px 2px 0 var(--black,#0a0a0a);">
+            <button class="devhub-load-more-btn" onclick="loadMoreDevToPublicFiltered()">
               Load More Articles
             </button>
           </div>`);
@@ -2292,142 +2292,14 @@ window.filterUniversalSource = function(source) {
   });
 };
 
-window.executeUniversalSearch = async function() {
-  const input = document.getElementById('uni-search-input');
-  const query = input ? input.value.trim() : '';
-  const container = document.getElementById('universal-results-container');
-  if (!container) return;
+let _uniSearchPage = 1;
+let _uniSearchQuery = '';
+let _uniMediumCache = [];
+let _uniLoadingMore = false;
 
-  if (!query) {
-    container.innerHTML = '<p style="text-align:center; font-size:15px; font-weight:800; color:var(--text-muted); padding:50px 0; grid-column:1/-1;">Please enter a search topic or keyword above!</p>';
-    return;
-  }
-
-  container.innerHTML = '<p style="text-align:center; font-size:15px; font-weight:800; color:var(--text-muted); padding:50px 0; grid-column:1/-1;">Searching GitHub, Stack Overflow, Dev.to, Medium & your Saved Bookmarks...</p>';
-
-  const backendUrl = getResolvedAPI();
-  const results = [];
-
-  const promises = [
-    // 1. GitHub Repositories
-    fetch(`https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&per_page=6`)
-      .then(r => r.ok ? r.json() : { items: [] })
-      .then(data => {
-        (data.items || []).forEach(repo => {
-          results.push({
-            title: repo.full_name || repo.name,
-            description: repo.description || 'No description provided.',
-            url: repo.html_url,
-            author: repo.owner ? repo.owner.login : 'GitHub',
-            tags: [repo.language || 'Code'],
-            source: 'github',
-            sourceLabel: 'GitHub Repo',
-            badgeBg: '#1e293b',
-            // Extra data for viewer
-            repoOwner: repo.owner ? repo.owner.login : '',
-            repoName: repo.name,
-            stars: repo.stargazers_count || 0,
-            forks: repo.forks_count || 0
-          });
-        });
-      }).catch(err => console.warn('Universal GitHub search error:', err)),
-
-    // 2. Stack Overflow Questions
-    fetch(`https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q=${encodeURIComponent(query)}&site=stackoverflow&pagesize=6`)
-      .then(r => r.ok ? r.json() : { items: [] })
-      .then(data => {
-        (data.items || []).forEach(q => {
-          results.push({
-            title: q.title,
-            description: `Answers: ${q.answer_count} | Score: ${q.score} | Views: ${q.view_count}`,
-            url: q.link,
-            author: q.owner ? q.owner.display_name : 'Stack Overflow',
-            tags: q.tags || [],
-            source: 'stackoverflow',
-            sourceLabel: 'Stack Overflow',
-            badgeBg: '#f97316',
-            questionId: q.question_id
-          });
-        });
-      }).catch(err => console.warn('Universal SO search error:', err)),
-
-    // 3. Dev.to Articles
-    fetch(`${backendUrl}/api/proxy/devto?endpoint=/api/articles&per_page=6&tag=${encodeURIComponent(query)}`)
-      .then(r => r.ok ? r.json() : [])
-      .then(articles => {
-        if (Array.isArray(articles)) {
-          articles.forEach(a => {
-            results.push({
-              title: a.title,
-              description: a.description || '',
-              url: a.url,
-              author: a.user ? a.user.name : 'Dev.to',
-              tags: a.tag_list || [],
-              source: 'devto',
-              sourceLabel: 'Dev.to Article',
-              badgeBg: '#09090b'
-            });
-          });
-        }
-      }).catch(err => console.warn('Universal Dev.to search error:', err)),
-
-    // 4. Medium Articles
-    fetch(`${backendUrl}/api/proxy/medium-rss?tag=${encodeURIComponent(query)}`)
-      .then(r => r.ok ? r.text() : '')
-      .then(xml => {
-        if (xml && xml.includes('<rss')) {
-          const articles = parseMediumRSS(xml);
-          articles.slice(0, 6).forEach(a => {
-            results.push({
-              title: a.title,
-              description: a.description || '',
-              url: a.url || a.link,
-              author: a.author || 'Medium',
-              tags: a.categories || [],
-              source: 'medium',
-              sourceLabel: 'Medium Article',
-              badgeBg: '#0284c7'
-            });
-          });
-        }
-      }).catch(err => console.warn('Universal Medium search error:', err)),
-
-    // 5. Saved Bookmarks
-    (async () => {
-      if (_userBookmarks.length === 0) await window.fetchUserBookmarks();
-      const qLower = query.toLowerCase();
-      _userBookmarks.forEach(b => {
-        const matchesTitle = (b.title || '').toLowerCase().includes(qLower);
-        const matchesDesc = (b.description || '').toLowerCase().includes(qLower);
-        const matchesTag = (b.tags || []).some(t => t.toLowerCase().includes(qLower));
-        if (matchesTitle || matchesDesc || matchesTag) {
-          results.push({
-            title: b.title,
-            description: b.description ? `📝 Saved Note: ${b.description}` : 'Saved in your bookmarks',
-            url: b.url,
-            author: 'My Bookmarks',
-            tags: b.tags || [],
-            source: 'bookmarks',
-            sourceLabel: 'Saved Bookmark',
-            badgeBg: '#a855f7'
-          });
-        }
-      });
-    })()
-  ];
-
-  await Promise.allSettled(promises);
-
-  container.innerHTML = '';
-  if (results.length === 0) {
-    container.innerHTML = `<p style="text-align:center; font-size:15px; font-weight:800; color:var(--text-muted); padding:50px 0; grid-column:1/-1;">No results found across developer sources for "${window.escHtml(query)}". Try another term!</p>`;
-    return;
-  }
-
-  // Store results globally so viewer can access full data
-  window._uniSearchResults = results;
-
-  results.forEach((resItem, idx) => {
+function renderUniversalResultCards(items, startIndex, container) {
+  items.forEach((resItem, offset) => {
+    const idx = startIndex + offset;
     const tagsHtml = (resItem.tags || []).slice(0, 3).map(t =>
       `<span style="display:inline-block; background:var(--bg-muted); border:1.5px solid var(--black); border-radius:12px; padding:2px 8px; font-size:10px; font-weight:800; color:var(--text); margin-right:4px;">#${t}</span>`
     ).join('');
@@ -2450,8 +2322,233 @@ window.executeUniversalSearch = async function() {
     `;
     container.insertAdjacentHTML('beforeend', cardHtml);
   });
+}
 
+function updateUniversalLoadMoreUI(container, hasMore) {
+  const existing = document.getElementById('universal-load-more-wrap');
+  if (existing) existing.remove();
+  if (!hasMore || !container) return;
+
+  const wrap = document.createElement('div');
+  wrap.id = 'universal-load-more-wrap';
+  wrap.style.cssText = 'grid-column: 1 / -1; text-align: center; padding: 14px 0 6px;';
+  wrap.innerHTML = `
+    <button id="universal-load-more-btn" class="devhub-load-more-btn" onclick="window.loadMoreUniversalResults()">
+      Load More Results
+    </button>
+  `;
+  container.appendChild(wrap);
+}
+
+async function fetchUniversalPlatformPage(query, page, backendUrl, includeLocalAndMedium) {
+  const batch = [];
+  let gotNetworkItems = false;
+
+  const promises = [
+    // 1. GitHub Repositories (Direct client-side API)
+    fetch(`https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&per_page=6&page=${page}`)
+      .then(r => r.ok ? r.json() : { items: [] })
+      .then(data => {
+        const items = data.items || [];
+        if (items.length > 0) gotNetworkItems = true;
+        items.forEach(repo => {
+          batch.push({
+            title: repo.full_name || repo.name,
+            description: repo.description || 'No description provided.',
+            url: repo.html_url,
+            author: repo.owner ? repo.owner.login : 'GitHub',
+            tags: [repo.language || 'Code'],
+            source: 'github',
+            sourceLabel: 'GitHub Repo',
+            badgeBg: '#1e293b',
+            repoOwner: repo.owner ? repo.owner.login : '',
+            repoName: repo.name,
+            stars: repo.stargazers_count || 0,
+            forks: repo.forks_count || 0
+          });
+        });
+      }).catch(err => console.warn('Universal GitHub search error:', err)),
+
+    // 2. Stack Overflow Questions (Direct client-side API)
+    fetch(`https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q=${encodeURIComponent(query)}&site=stackoverflow&pagesize=6&page=${page}`)
+      .then(r => r.ok ? r.json() : { items: [] })
+      .then(data => {
+        const items = data.items || [];
+        if (items.length > 0) gotNetworkItems = true;
+        items.forEach(q => {
+          batch.push({
+            title: q.title,
+            description: `Answers: ${q.answer_count} | Score: ${q.score} | Views: ${q.view_count}`,
+            url: q.link,
+            author: q.owner ? q.owner.display_name : 'Stack Overflow',
+            tags: q.tags || [],
+            source: 'stackoverflow',
+            sourceLabel: 'Stack Overflow',
+            badgeBg: '#f97316',
+            questionId: q.question_id
+          });
+        });
+      }).catch(err => console.warn('Universal SO search error:', err)),
+
+    // 3. Dev.to Articles (Direct client-side API — zero server involvement)
+    fetch(`https://dev.to/api/articles?per_page=6&page=${page}&tag=${encodeURIComponent(query)}`)
+      .then(r => r.ok ? r.json() : [])
+      .then(articles => {
+        if (Array.isArray(articles) && articles.length > 0) {
+          gotNetworkItems = true;
+          articles.forEach(a => {
+            batch.push({
+              title: a.title,
+              description: a.description || '',
+              url: a.url,
+              author: a.user ? a.user.name : 'Dev.to',
+              tags: a.tag_list || [],
+              source: 'devto',
+              sourceLabel: 'Dev.to Article',
+              badgeBg: '#09090b'
+            });
+          });
+        }
+      }).catch(err => console.warn('Universal Dev.to search error:', err)),
+  ];
+
+  if (includeLocalAndMedium) {
+    // 4. Medium Articles (initial fetch only; subsequent pages slice _uniMediumCache client-side)
+    promises.push(
+      fetch(`${backendUrl}/api/proxy/medium-rss?tag=${encodeURIComponent(query)}`)
+        .then(r => r.ok ? r.text() : '')
+        .then(xml => {
+          if (xml && xml.includes('<rss')) {
+            const articles = parseMediumRSS(xml);
+            _uniMediumCache = articles.map(a => ({
+              title: a.title,
+              description: a.description || '',
+              url: a.url || a.link,
+              author: a.author || 'Medium',
+              tags: a.categories || [],
+              source: 'medium',
+              sourceLabel: 'Medium Article',
+              badgeBg: '#0284c7'
+            }));
+            _uniMediumCache.slice(0, 6).forEach(item => batch.push(item));
+            if (_uniMediumCache.length > 0) gotNetworkItems = true;
+          }
+        }).catch(err => console.warn('Universal Medium search error:', err))
+    );
+
+    // 5. Saved Bookmarks
+    promises.push(
+      (async () => {
+        if (_userBookmarks.length === 0) await window.fetchUserBookmarks();
+        const qLower = query.toLowerCase();
+        _userBookmarks.forEach(b => {
+          const matchesTitle = (b.title || '').toLowerCase().includes(qLower);
+          const matchesDesc = (b.description || '').toLowerCase().includes(qLower);
+          const matchesTag = (b.tags || []).some(t => t.toLowerCase().includes(qLower));
+          if (matchesTitle || matchesDesc || matchesTag) {
+            batch.push({
+              title: b.title,
+              description: b.description ? `📝 Saved Note: ${b.description}` : 'Saved in your bookmarks',
+              url: b.url,
+              author: 'My Bookmarks',
+              tags: b.tags || [],
+              source: 'bookmarks',
+              sourceLabel: 'Saved Bookmark',
+              badgeBg: '#a855f7'
+            });
+          }
+        });
+      })()
+    );
+  } else {
+    // Client-side slice of remaining Medium articles without touching our server
+    const offset = (page - 1) * 6;
+    const moreMedium = _uniMediumCache.slice(offset, offset + 6);
+    if (moreMedium.length > 0) {
+      gotNetworkItems = true;
+      moreMedium.forEach(item => batch.push(item));
+    }
+  }
+
+  await Promise.allSettled(promises);
+  return { batch, gotNetworkItems };
+}
+
+window.executeUniversalSearch = async function() {
+  const input = document.getElementById('uni-search-input');
+  const query = input ? input.value.trim() : '';
+  const container = document.getElementById('universal-results-container');
+  if (!container) return;
+
+  if (!query) {
+    container.innerHTML = '<p style="text-align:center; font-size:15px; font-weight:800; color:var(--text-muted); padding:50px 0; grid-column:1/-1;">Please enter a search topic or keyword above!</p>';
+    return;
+  }
+
+  _uniSearchPage = 1;
+  _uniSearchQuery = query;
+  _uniMediumCache = [];
+  window._uniSearchResults = [];
+
+  container.innerHTML = '<p style="text-align:center; font-size:15px; font-weight:800; color:var(--text-muted); padding:50px 0; grid-column:1/-1;">Searching GitHub, Stack Overflow, Dev.to, Medium & your Saved Bookmarks...</p>';
+
+  const backendUrl = getResolvedAPI();
+  const { batch, gotNetworkItems } = await fetchUniversalPlatformPage(query, 1, backendUrl, true);
+
+  container.innerHTML = '';
+  if (batch.length === 0) {
+    container.innerHTML = `<p style="text-align:center; font-size:15px; font-weight:800; color:var(--text-muted); padding:50px 0; grid-column:1/-1;">No results found across developer sources for "${window.escHtml(query)}". Try another term!</p>`;
+    return;
+  }
+
+  window._uniSearchResults = batch;
+  renderUniversalResultCards(batch, 0, container);
+  updateUniversalLoadMoreUI(container, gotNetworkItems);
   window.filterUniversalSource(_universalSourceFilter);
+};
+
+window.loadMoreUniversalResults = async function() {
+  if (_uniLoadingMore || !_uniSearchQuery) return;
+  const container = document.getElementById('universal-results-container');
+  const btn = document.getElementById('universal-load-more-btn');
+  if (!container) return;
+
+  _uniLoadingMore = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Loading more...';
+  }
+
+  try {
+    const nextPage = _uniSearchPage + 1;
+    const { batch } = await fetchUniversalPlatformPage(_uniSearchQuery, nextPage, '', false);
+
+    const existingUrls = new Set((window._uniSearchResults || []).map(r => r.url));
+    const uniqueNew = batch.filter(r => r.url && !existingUrls.has(r.url));
+
+    if (uniqueNew.length > 0) {
+      _uniSearchPage = nextPage;
+      const startIndex = window._uniSearchResults.length;
+      window._uniSearchResults.push(...uniqueNew);
+
+      const wrap = document.getElementById('universal-load-more-wrap');
+      if (wrap) wrap.remove();
+
+      renderUniversalResultCards(uniqueNew, startIndex, container);
+      updateUniversalLoadMoreUI(container, true);
+      window.filterUniversalSource(_universalSourceFilter);
+    } else {
+      updateUniversalLoadMoreUI(container, false);
+    }
+  } catch (err) {
+    console.error('Universal load more error:', err);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Load More Results';
+    }
+  } finally {
+    _uniLoadingMore = false;
+  }
 };
 
 // ── FEATURE 3: DEV TOOLBOX CLIENT-SIDE UTILITIES ───────────────

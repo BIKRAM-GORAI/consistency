@@ -23,7 +23,7 @@ messaging.onBackgroundMessage((payload) => {
   console.log('[SW] Background message received:', payload);
 });
 
-const CACHE_NAME = 'consistency-cache-v153'; // Bumped for zero-gap bottom nav on 769px-1180px screens
+const CACHE_NAME = 'consistency-cache-v155'; // Bumped for theme-aware Dev Hub Load More buttons
 const STATIC_ASSETS = [
   '/',
   'index.html',

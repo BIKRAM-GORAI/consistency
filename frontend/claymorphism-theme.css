@@ -2425,4 +2425,31 @@
   opacity: 0.65 !important;
 }
 
+/* ── Dev Hub Load More Button (Claymorphism Puffed Pill) ── */
+[data-theme="claymorphism"] .devhub-load-more-btn {
+  background: #ffffff !important;
+  color: #0d1f15 !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  font-weight: 700 !important;
+  box-shadow: inset 2px 2px 5px rgba(255, 255, 255, 0.95),
+              inset -2px -2px 5px rgba(20, 60, 35, 0.12),
+              0 4px 12px rgba(20, 50, 35, 0.16) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease !important;
+}
+
+[data-theme="claymorphism"] .devhub-load-more-btn:hover:not(:disabled) {
+  background: #e6f4ec !important;
+  color: #0d1f15 !important;
+  transform: translateY(-2px) !important;
+  box-shadow: inset 2px 2px 6px rgba(255, 255, 255, 0.95),
+              inset -2px -2px 6px rgba(20, 60, 35, 0.15),
+              0 6px 16px rgba(20, 50, 35, 0.20) !important;
+}
+
+[data-theme="claymorphism"] .devhub-load-more-btn:active:not(:disabled) {
+  transform: translateY(0) !important;
+}
+
+
 
