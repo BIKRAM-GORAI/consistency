@@ -1267,7 +1267,7 @@ async function performSearch(query) {
           document.body.classList.remove('search-active');
           document.body.classList.remove('keyboard-visible');
           if (window.collapseSearchInput) window.collapseSearchInput();
-          openQuickView(username);
+          openQuickView(username, u);
         };
         
         searchDropdown.appendChild(item);

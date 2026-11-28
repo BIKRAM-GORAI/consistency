@@ -23,7 +23,7 @@ messaging.onBackgroundMessage((payload) => {
   console.log('[SW] Background message received:', payload);
 });
 
-const CACHE_NAME = 'consistency-cache-v149'; // Bumped for async Activity Graph & strict private profile fix
+const CACHE_NAME = 'consistency-cache-v151'; // Bumped for dual username+name Trie and 0ms profile pre-fill
 const STATIC_ASSETS = [
   '/',
   'index.html',

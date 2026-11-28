@@ -1002,7 +1002,7 @@ let _quickViewAbortController = null;
 const _publicProfileCache = new Map();
 const PUBLIC_PROFILE_CACHE_TTL_MS = 60 * 1000;
 
-async function openQuickView(username) {
+async function openQuickView(username, prefill = null) {
   if (!username) {
     showToast('Username not set for this user.', 'warn');
     return;
@@ -1137,17 +1137,56 @@ async function openQuickView(username) {
   _quickViewAbortController = new AbortController();
   _activeQuickViewUsername = normalizedTarget;
 
-  // Immediately show modal in skeleton/loading state so user doesn't multi-click
+  // Immediately reset ALL previous profile fields & show clean skeleton before opening modal
   const qpNamePre = document.getElementById('qp-name');
   const qpUsernamePre = document.getElementById('qp-username');
   const qpCurrPre = document.getElementById('qp-current-streak');
   const qpHighPre = document.getElementById('qp-highest-streak');
   const qpActPre = document.getElementById('qp-activity-list');
   const qpActionsPre = document.getElementById('qp-actions-container');
-  if (qpNamePre) qpNamePre.textContent = 'Loading profile...';
+  const qpAvatarImgPre = document.getElementById('qp-avatar-img');
+  const qpAvatarPlcPre = document.getElementById('qp-avatar-placeholder');
+  const qpAvatarWrapPre = document.getElementById('qp-avatar-wrap');
+  const qpPremBannerPre = document.getElementById('qp-premium-banner');
+  const qpBadgesSecPre = document.getElementById('qp-badges-section');
+  const qpBadgesContPre = document.getElementById('qp-badges-container');
+  const qpGraphPre = document.getElementById('qp-graph-container');
+  const qpHeaderPre = document.querySelector('#modal-public-profile .modal-header');
+  const qpBodyPre = document.querySelector('#modal-public-profile .modal-body');
+
+  if (qpAvatarImgPre && prefill && prefill.profilePicture) {
+    qpAvatarImgPre.src = prefill.profilePicture;
+    qpAvatarImgPre.style.display = 'block';
+    if (qpAvatarPlcPre) qpAvatarPlcPre.style.display = 'none';
+  } else {
+    if (qpAvatarImgPre) { qpAvatarImgPre.src = ''; qpAvatarImgPre.style.display = 'none'; }
+    if (qpAvatarPlcPre) {
+      qpAvatarPlcPre.style.display = 'flex';
+      qpAvatarPlcPre.textContent = ((prefill && prefill.name) || username).charAt(0).toUpperCase();
+    }
+  }
+
+  if (prefill && prefill.isPremium) {
+    if (qpAvatarWrapPre) qpAvatarWrapPre.classList.add('premium-avatar-ring');
+    if (qpPremBannerPre) qpPremBannerPre.style.display = 'inline-flex';
+    if (qpHeaderPre) qpHeaderPre.style.background = 'linear-gradient(45deg, #fbbf24, #a855f7)';
+    if (qpBodyPre) qpBodyPre.style.background = 'linear-gradient(135deg, var(--bg-card), rgba(168, 85, 247, 0.08))';
+    if (qpNamePre) qpNamePre.classList.add('premium-profile-name');
+  } else {
+    if (qpAvatarWrapPre) qpAvatarWrapPre.classList.remove('premium-avatar-ring');
+    if (qpPremBannerPre) qpPremBannerPre.style.display = 'none';
+    if (qpHeaderPre) qpHeaderPre.style.background = 'var(--yellow)';
+    if (qpBodyPre) qpBodyPre.style.background = 'var(--bg-card)';
+    if (qpNamePre) qpNamePre.classList.remove('premium-profile-name');
+  }
+
+  if (qpNamePre) qpNamePre.textContent = (prefill && prefill.name) ? prefill.name : 'Loading profile...';
   if (qpUsernamePre) qpUsernamePre.textContent = `@${username}`;
-  if (qpCurrPre) qpCurrPre.textContent = '—';
-  if (qpHighPre) qpHighPre.textContent = '—';
+  if (qpCurrPre) qpCurrPre.textContent = (prefill && typeof prefill.currentStreak === 'number') ? prefill.currentStreak : '—';
+  if (qpHighPre) qpHighPre.textContent = (prefill && typeof prefill.highestStreak === 'number') ? prefill.highestStreak : '—';
+  if (qpBadgesSecPre) qpBadgesSecPre.style.display = 'none';
+  if (qpBadgesContPre) qpBadgesContPre.innerHTML = '';
+  if (qpGraphPre) qpGraphPre.innerHTML = '<div style="padding: 28px 16px; text-align: center; color: var(--text-muted); font-weight: 700; font-size: 13px;">Loading activity graph...</div>';
   if (qpActPre) qpActPre.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-muted); font-weight:700;">Loading activity...</div>';
   if (qpActionsPre) {
     qpActionsPre.style.display = isMe ? 'none' : 'flex';
