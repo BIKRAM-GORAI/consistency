@@ -2823,7 +2823,20 @@ async function checkChangelogNotifications(user) {
     latestChangelogDate = latest.createdAt;
     
     const localViewed = localStorage.getItem('lastViewedChangelogAt');
-    const userViewed = user.lastViewedChangelogAt;
+    const userViewed = user?.lastViewedChangelogAt;
+    if (userViewed) {
+      const prevLocal = localViewed ? new Date(localViewed).getTime() : 0;
+      if (new Date(userViewed).getTime() > prevLocal) {
+        localStorage.setItem('lastViewedChangelogAt', userViewed);
+      }
+    }
+
+    // On fresh login, stale local cache may lack lastViewedChangelogAt before /api/auth/me returns;
+    // wait for the server profile instead of falsely popping up on missing local state.
+    if (navigator.onLine && !localViewed && user?.lastViewedChangelogAt === undefined) {
+      return;
+    }
+
     const lastViewedTime = Math.max(
       localViewed ? new Date(localViewed).getTime() : 0,
       userViewed ? new Date(userViewed).getTime() : 0
@@ -2854,7 +2867,8 @@ async function openChangelogModal() {
   syncUnifiedAvatarIndicator();
   dismissDesktopFeaturePopup();
   
-  const currentTimestamp = latestChangelogDate || new Date().toISOString();
+  const latestMs = latestChangelogDate ? new Date(latestChangelogDate).getTime() : 0;
+  const currentTimestamp = new Date(Math.max(Date.now(), latestMs)).toISOString();
   localStorage.setItem('dismissedOuterChangelogDot', currentTimestamp);
   localStorage.setItem('lastViewedChangelogAt', currentTimestamp);
   
@@ -2949,9 +2963,11 @@ function handleDesktopNotifPopupClick() {
 
 let _featurePopupTimer = null;
 let _featurePopupShownThisLoad = false;
+let _featurePopupGen = 0;
 
 function dismissDesktopFeaturePopup(event) {
   if (event) event.stopPropagation();
+  _featurePopupGen++;
   if (_featurePopupTimer) {
     clearTimeout(_featurePopupTimer);
     _featurePopupTimer = null;
@@ -2970,9 +2986,11 @@ function triggerDesktopFeaturePopup(unseenCount = 1) {
   const popup = document.getElementById('desktop-feature-popup');
   if (!popup) return;
   _featurePopupShownThisLoad = true;
+  const myGen = ++_featurePopupGen;
 
   let attempts = 0;
   const waitUntilReady = () => {
+    if (myGen !== _featurePopupGen || !_hasUnseenChangelog) return;
     attempts++;
     const splash = document.getElementById('web-splash');
     const greeting = document.getElementById('greeting-mist-overlay');
@@ -2984,7 +3002,7 @@ function triggerDesktopFeaturePopup(unseenCount = 1) {
       return;
     }
 
-    if (window.innerWidth <= 768) return;
+    if (myGen !== _featurePopupGen || !_hasUnseenChangelog || window.innerWidth <= 768) return;
 
     const titleEl = document.getElementById('desktop-feature-popup-title');
     if (titleEl) {

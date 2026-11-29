@@ -811,9 +811,14 @@ async function getChangelogList(req, res) {
 async function markChangelogViewed(req, res) {
   try {
     const userId = req.user.userId;
+    const latestChangelog = await Changelog.findOne({}).sort({ createdAt: -1 }).select('createdAt').lean();
+    const nowMs = Date.now();
+    const latestMs = latestChangelog?.createdAt ? new Date(latestChangelog.createdAt).getTime() : 0;
+    const viewedAt = new Date(Math.max(nowMs, latestMs));
+
     const user = await User.findByIdAndUpdate(
       userId,
-      { lastViewedChangelogAt: new Date() },
+      { lastViewedChangelogAt: viewedAt },
       { new: true }
     );
     res.json({ message: 'Changelog marked as viewed', lastViewedChangelogAt: user.lastViewedChangelogAt });
