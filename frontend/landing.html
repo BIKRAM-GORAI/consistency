@@ -8,13 +8,13 @@
     }
   </script>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description"
     content="Track habits, maintain streaks, manage daily goals,Connect with others, and build consistent routines with Consistency Daily." />
   <meta name="keywords"
     content="Consistency, Consistency Daily, Habit Tracker, Daily Goals, Goal Tracker, Streak Tracker, Productivity App, Daily Routine, Personal Growth, Self Improvement, Task Manager, Life Organizer, Consistency Tracker, Daily Habits, Habit Building, Goal Setting, Streak App, Routine Manager, Consistency App, Productivity Tracker" />
   <meta name="google-site-verification" content="5fhZ5LDFZifF1cMeJ8gy4RqvxZ9akS4R3GKzD4fol9w" />
-  <link rel="canonical" href="https://consistency-daily.vercel.app/" />
+  <link rel="canonical" href="https://consistency-daily.vercel.app/landing.html" />
   <meta name="theme-color" content="#FF6B35" />
   <meta name="robots" content="index, follow" />
 
@@ -167,9 +167,10 @@
 
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700;800;900&display=swap"
-    rel="stylesheet" />
-  <script src="libs/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" /></noscript>
+  <script src="libs/lucide.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" defer></script>
   <style>
     *,
     *::before,
@@ -1221,7 +1222,7 @@
 
     .feature-pill:nth-child(1) { background: var(--yellow); }
     .feature-pill:nth-child(2) { background: var(--lime); }
-    .feature-pill:nth-child(3) { background: var(--pink); color: #fff; }
+    .feature-pill:nth-child(3) { background: var(--pink); color: var(--black); }
     .feature-pill:nth-child(4) { background: var(--teal); }
     .feature-pill:nth-child(5) { background: var(--purple); color: #fff; }
 
@@ -1239,7 +1240,7 @@
     .landing-footer-note {
       margin-top: 52px;
       font-size: 13px;
-      color: #888;
+      color: #4a4a4a;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.5px;
@@ -1818,7 +1819,7 @@
       opacity: 1;
     }
 
-    .screenshot-overlay h4 {
+    .screenshot-overlay h3 {
       font-family: 'Space Grotesk', sans-serif;
       font-size: 18px;
       font-weight: 900;
@@ -1837,7 +1838,7 @@
       transition: transform 0.3s ease 0.05s;
     }
 
-    .screenshot-card:hover .screenshot-overlay h4,
+    .screenshot-card:hover .screenshot-overlay h3,
     .screenshot-card:hover .screenshot-overlay p {
       transform: translateY(0);
     }
@@ -3334,7 +3335,7 @@
   <div id="web-splash" class="web-splash-overlay">
     <div class="web-splash-content">
       <div class="web-splash-logo-container">
-        <img src="icon-512.png" alt="Consistency Daily Logo" class="web-splash-logo" />
+        <img src="icon-192.png" width="113" height="113" alt="Consistency Daily Logo" class="web-splash-logo" />
       </div>
       <h2 class="web-splash-title">Consistency Daily</h2>
       <div class="web-splash-loader">
@@ -3372,6 +3373,7 @@
   </div>
 
   <!-- Decorative Shapes -->
+  <main>
   <div class="landing-wrap">
     <div class="shape shape-1" aria-hidden="true"></div>
     <div class="shape shape-2" aria-hidden="true"></div>
@@ -3384,7 +3386,7 @@
 
     <!-- Mountain Backdrop (Desktop Only) -->
     <div class="mountain-backdrop" id="mountain-backdrop" aria-hidden="true">
-      <svg class="mountain-svg" viewBox="0 0 1440 600" preserveAspectRatio="none">
+      <svg class="mountain-svg" viewBox="0 0 1440 600" preserveAspectRatio="xMidYMax slice">
         <defs>
           <!-- Sun Gradient -->
           <linearGradient id="sunGrad" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -3515,13 +3517,13 @@
       <div class="feature-pill"><span class="feature-pill-icon"><i data-lucide="calendar"></i></span> Daily Cards</div>
       <div class="feature-pill"><span class="feature-pill-icon"><i data-lucide="target"></i></span> Long-Term Goals</div>
       <div class="feature-pill"><span class="feature-pill-icon"><i data-lucide="lock"></i></span> Private Accounts</div>
-      <div class="feature-pill" style="background: var(--coral); color: #fff;"><span class="feature-pill-icon"><i data-lucide="activity"></i></span> Screen Time</div>
+      <div class="feature-pill" style="background: var(--coral); color: var(--black);"><span class="feature-pill-icon"><i data-lucide="activity"></i></span> Screen Time</div>
       <div class="feature-pill" style="background: var(--purple); color: #fff;"><span class="feature-pill-icon"><i data-lucide="sparkles"></i></span> AI Summaries</div>
-      <div class="feature-pill" style="background: var(--pink); color: #fff;"><span class="feature-pill-icon"><i data-lucide="bell"></i></span> Push Notifs</div>
+      <div class="feature-pill" style="background: var(--pink); color: var(--black);"><span class="feature-pill-icon"><i data-lucide="bell"></i></span> Push Notifs</div>
       <div class="feature-pill" style="background: var(--lime);"><span class="feature-pill-icon"><i data-lucide="pen-line"></i></span> Scratchpad</div>
-      <div class="feature-pill" style="background: var(--teal); color: #fff;"><span class="feature-pill-icon"><i data-lucide="message-square"></i></span> Private DMs</div>
+      <div class="feature-pill" style="background: var(--teal); color: var(--black);"><span class="feature-pill-icon"><i data-lucide="message-square"></i></span> Private DMs</div>
       <div class="feature-pill" style="background: var(--yellow); color: var(--black);"><span class="feature-pill-icon"><i data-lucide="mic"></i></span> Voice Tasks</div>
-      <div class="feature-pill" style="background: #ffa116; color: #fff;"><span class="feature-pill-icon"><i data-lucide="code"></i></span> LeetCode Sync</div>
+      <div class="feature-pill" style="background: #ffa116; color: var(--black);"><span class="feature-pill-icon"><i data-lucide="code"></i></span> LeetCode Sync</div>
     </div>
 
     <p class="landing-footer-note">Consistency is the key <i data-lucide="zap"></i></p>
@@ -3751,7 +3753,7 @@
       <div class="screenshot-card" onclick="openLightbox(0)">
         <img src="/about1.png" loading="lazy" alt="Dashboard &amp; Claymorphism" class="screenshot-img">
         <div class="screenshot-overlay">
-          <h4>Dashboard &amp; Themes</h4>
+          <h3>Dashboard &amp; Themes</h3>
           <p>Claymorphic, Light Brutalist, Minimal, or Dark Mode themes</p>
         </div>
       </div>
@@ -3760,7 +3762,7 @@
       <div class="screenshot-card" onclick="openLightbox(1)">
         <img src="/about2.png" loading="lazy" alt="Goals" class="screenshot-img">
         <div class="screenshot-overlay">
-          <h4>Goals</h4>
+          <h3>Goals</h3>
           <p>Track your goals with ease</p>
         </div>
       </div>
@@ -3769,7 +3771,7 @@
       <div class="screenshot-card" onclick="openLightbox(2)">
         <img src="/about3.jpg" loading="lazy" alt="Tasks" class="screenshot-img">
         <div class="screenshot-overlay">
-          <h4>Groups</h4>
+          <h3>Groups</h3>
           <p>Find like-minded people and achieve your goals together</p>
         </div>
       </div>
@@ -3778,7 +3780,7 @@
       <div class="screenshot-card" onclick="openLightbox(3)">
         <img src="/about4.png" loading="lazy" alt="Direct Messaging &amp; DMs" class="screenshot-img">
         <div class="screenshot-overlay">
-          <h4>Direct Messages (DMs)</h4>
+          <h3>Direct Messages (DMs)</h3>
           <p>Offline-cached 1-on-1 private messaging chats</p>
         </div>
       </div>
@@ -3787,7 +3789,7 @@
       <div class="screenshot-card" onclick="openLightbox(4)">
         <img src="/about5.png" loading="lazy" alt="Social &amp; Relationships" class="screenshot-img">
         <div class="screenshot-overlay">
-          <h4>Accountability Friends</h4>
+          <h3>Accountability Friends</h3>
           <p>Search profiles and build mutual relationship links</p>
         </div>
       </div>
@@ -3796,7 +3798,7 @@
       <div class="screenshot-card" onclick="openLightbox(5)">
         <img src="/about6.jpg" loading="lazy" alt="Badges" class="screenshot-img">
         <div class="screenshot-overlay">
-          <h4>Share profile View</h4>
+          <h3>Share profile View</h3>
           <p>Share your profile with friends</p>
         </div>
       </div>
@@ -3805,7 +3807,7 @@
       <div class="screenshot-card" onclick="openLightbox(6)">
         <img src="/about8.jpg" loading="lazy" alt="Leaderboard" class="screenshot-img">
         <div class="screenshot-overlay">
-          <h4>Public Profile</h4>
+          <h3>Public Profile</h3>
           <p>View Otherr's Profile</p>
         </div>
       </div>
@@ -3814,7 +3816,7 @@
       <div class="screenshot-card" onclick="openLightbox(7)">
         <img src="/about7.jpg" loading="lazy" alt="Offline" class="screenshot-img">
         <div class="screenshot-overlay">
-          <h4>Top Global Rankings</h4>
+          <h3>Top Global Rankings</h3>
           <p>View top global rankings</p>
         </div>
       </div>
@@ -3824,7 +3826,7 @@
         <img src="/about9.png" loading="lazy" alt="Live Group Chat &amp; DMs" class="screenshot-img" 
              onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'800\' height=\'600\'><rect width=\'100%\' height=\'100%\' fill=\'%23eee\'/><text x=\'50%\' y=\'50%\' font-family=\'sans-serif\' font-size=\'24\' text-anchor=\'middle\' fill=\'%23999\'>about9.png</text></svg>'">
         <div class="screenshot-overlay">
-          <h4>Live Group &amp; DM Chat</h4>
+          <h3>Live Group &amp; DM Chat</h3>
           <p>Exchange chat messages with your accountability circle</p>
         </div>
       </div>
@@ -3834,7 +3836,7 @@
         <img src="/about10.png" loading="lazy" alt="AI Productivity Insights" class="screenshot-img" 
              onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'800\' height=\'600\'><rect width=\'100%\' height=\'100%\' fill=\'%23eee\'/><text x=\'50%\' y=\'50%\' font-family=\'sans-serif\' font-size=\'24\' text-anchor=\'middle\' fill=\'%23999\'>about10.png</text></svg>'">
         <div class="screenshot-overlay">
-          <h4>AI Productivity Insights</h4>
+          <h3>AI Productivity Insights</h3>
           <p>30-day summaries and daily analytics to optimize consistency</p>
         </div>
       </div>
@@ -3844,7 +3846,7 @@
         <img src="/about11.png" loading="lazy" alt="Public Profile &amp; Streaks" class="screenshot-img" 
              onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'800\' height=\'600\'><rect width=\'100%\' height=\'100%\' fill=\'%23eee\'/><text x=\'50%\' y=\'50%\' font-family=\'sans-serif\' font-size=\'24\' text-anchor=\'middle\' fill=\'%23999\'>about11.png</text></svg>'">
         <div class="screenshot-overlay">
-          <h4>Public Profile &amp; Streaks</h4>
+          <h3>Public Profile &amp; Streaks</h3>
           <p>Flex streak badges and daily progress feed with public links</p>
         </div>
       </div>
@@ -3854,7 +3856,7 @@
         <img src="/about12.png" loading="lazy" alt="Voice Tasks &amp; Scan" class="screenshot-img" 
              onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'800\' height=\'600\'><rect width=\'100%\' height=\'100%\' fill=\'%23eee\'/><text x=\'50%\' y=\'50%\' font-family=\'sans-serif\' font-size=\'24\' text-anchor=\'middle\' fill=\'%23999\'>about12.png</text></svg>'">
         <div class="screenshot-overlay">
-          <h4>AI List Scanner &amp; Voice Tasks</h4>
+          <h3>AI List Scanner &amp; Voice Tasks</h3>
           <p>Scan handwritten lists or record voice logs into tasks</p>
         </div>
       </div>
@@ -3864,7 +3866,7 @@
         <img src="/about13.png" loading="lazy" alt="Screen Time & App Limits" class="screenshot-img" 
              onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'800\' height=\'600\'><rect width=\'100%\' height=\'100%\' fill=\'%23eee\'/><text x=\'50%\' y=\'50%\' font-family=\'sans-serif\' font-size=\'24\' text-anchor=\'middle\' fill=\'%23999\'>about13.png</text></svg>'">
         <div class="screenshot-overlay">
-          <h4>Screen Time &amp; App Limits</h4>
+          <h3>Screen Time &amp; App Limits</h3>
           <p>Track daily activities and set custom limits for each app</p>
         </div>
       </div>
@@ -3874,7 +3876,7 @@
         <img src="/about14.png" loading="lazy" alt="Daily Mindful Greetings &amp; Quotes" class="screenshot-img" 
              onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'800\' height=\'600\'><rect width=\'100%\' height=\'100%\' fill=\'%23eee\'/><text x=\'50%\' y=\'50%\' font-family=\'sans-serif\' font-size=\'24\' text-anchor=\'middle\' fill=\'%23999\'>about14.png</text></svg>'">
         <div class="screenshot-overlay">
-          <h4>Mindful Daily Greetings</h4>
+          <h3>Mindful Daily Greetings</h3>
           <p>Personalized morning greetings with daily motivation and mindful quotes</p>
         </div>
       </div>
@@ -3884,7 +3886,7 @@
         <img src="/about15.png" loading="lazy" alt="Interactive AI Canvas &amp; Workflows" class="screenshot-img" 
              onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'800\' height=\'600\'><rect width=\'100%\' height=\'100%\' fill=\'%23eee\'/><text x=\'50%\' y=\'50%\' font-family=\'sans-serif\' font-size=\'24\' text-anchor=\'middle\' fill=\'%23999\'>about15.png</text></svg>'">
         <div class="screenshot-overlay">
-          <h4>AI Canvas &amp; Workflows</h4>
+          <h3>AI Canvas &amp; Workflows</h3>
           <p>Visually map goals, action nodes, and conditional habit pipelines</p>
         </div>
       </div>
@@ -4235,6 +4237,7 @@
   </section>
 
   <!-- Footer -->
+  </main>
   <footer class="landing-footer">
     <div class="landing-footer-copy">
       &copy; <span id="year"></span> Consistency Daily. All rights reserved by the owner.
@@ -4946,7 +4949,11 @@
       }
     };
     document.body.appendChild(installBtn);
-    lucide.createIcons({ root: installBtn });
+    if (window.lucide) {
+      lucide.createIcons({ root: installBtn });
+    } else {
+      window.addEventListener('DOMContentLoaded', () => window.lucide && lucide.createIcons({ root: installBtn }));
+    }
 
     // ── Install Choice Modal (Desktop only) ──
     function openInstallChoiceModal() {
@@ -5303,7 +5310,11 @@
       document.querySelectorAll('.faq-card').forEach(c => c.classList.remove('active'));
       if (!isActive) card.classList.add('active');
     }
-    lucide.createIcons();
+    if (window.lucide) {
+      lucide.createIcons();
+    } else {
+      window.addEventListener('DOMContentLoaded', () => window.lucide && lucide.createIcons());
+    }
   </script>
 
   <!-- 3D Samurai Interactive Canvas Script -->
@@ -5372,8 +5383,8 @@
         const scene = new THREE.Scene();
         scene.background = null;
 
-        const width = holder.clientWidth;
-        const height = holder.clientHeight;
+        const width = holder.clientWidth || 420;
+        const height = holder.clientHeight || 480;
         const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
         // Position camera to align with scaled up model height
         camera.position.set(0, 0.9, 4.8);

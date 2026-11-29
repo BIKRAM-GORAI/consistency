@@ -23,7 +23,7 @@ messaging.onBackgroundMessage((payload) => {
   console.log('[SW] Background message received:', payload);
 });
 
-const CACHE_NAME = 'consistency-cache-v180'; // Bumped for window.API empty-string check fix in syncTodaySchedulesOnOpen
+const CACHE_NAME = 'consistency-cache-v183'; // Bumped for mountain SVG aspect ratio fix & 3D samurai dimension fallback
 const STATIC_ASSETS = [
   '/',
   'index.html',
