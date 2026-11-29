@@ -155,6 +155,36 @@ function renderSchedulesList() {
       </div>`;
   }).join('');
   if (window.lucide) window.lucide.createIcons({ root: listEl });
+
+  const modalBody = document.getElementById('sched-modal-body');
+  const modalBox = modalBody ? modalBody.closest('.modal') : null;
+  const getScrollTarget = () => {
+    if (modalBody && (modalBody.scrollHeight - modalBody.clientHeight) > 28) return modalBody;
+    if (modalBox && (modalBox.scrollHeight - modalBox.clientHeight) > 28) return modalBox;
+    return null;
+  };
+  const updateSchedScrollHint = () => {
+    const hintBtn = document.getElementById('sched-list-scroll-hint');
+    const listView = document.getElementById('schedules-list-view');
+    const scrollEl = getScrollTarget();
+    if (!hintBtn || !scrollEl || !listView || listView.style.display === 'none') {
+      if (hintBtn) hintBtn.style.display = 'none';
+      return;
+    }
+    const remaining = scrollEl.scrollHeight - (scrollEl.scrollTop + scrollEl.clientHeight);
+    hintBtn.style.display = remaining > 24 ? 'flex' : 'none';
+  };
+  if (modalBody) modalBody.onscroll = updateSchedScrollHint;
+  if (modalBox) modalBox.onscroll = updateSchedScrollHint;
+  window.scrollSchedModalDown = () => {
+    const scrollEl = getScrollTarget();
+    if (scrollEl) scrollEl.scrollBy({ top: 220, behavior: 'smooth' });
+  };
+  requestAnimationFrame(() => {
+    updateSchedScrollHint();
+    const hintBtn = document.getElementById('sched-list-scroll-hint');
+    if (hintBtn && window.lucide) window.lucide.createIcons({ root: hintBtn });
+  });
 }
 
 async function openScheduleImportPicker() {
@@ -174,6 +204,8 @@ async function openScheduleForm(editId = null, openTemplatesPicker = false) {
   if (listWrap) listWrap.style.display = 'none';
   if (formWrap) formWrap.style.display = 'block';
   if (footer) footer.style.display = 'flex';
+  const hintBtn = document.getElementById('sched-list-scroll-hint');
+  if (hintBtn) hintBtn.style.display = 'none';
 
   const nameInput = document.getElementById('sched-name-input');
   const recSelect = document.getElementById('sched-recurrence-select');

@@ -23,7 +23,7 @@ messaging.onBackgroundMessage((payload) => {
   console.log('[SW] Background message received:', payload);
 });
 
-const CACHE_NAME = 'consistency-cache-v173'; // Bumped for icon-free popups & unified bottom-right avatar dot
+const CACHE_NAME = 'consistency-cache-v177'; // Bumped for accurate scroll-hint threshold in Day Schedules
 const STATIC_ASSETS = [
   '/',
   'index.html',

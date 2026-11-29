@@ -93,7 +93,7 @@
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#FF6B35" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=100" />
+  <link rel="stylesheet" href="style.css?v=101" />
   <link rel="stylesheet" href="aurora-theme.css?v=7" />
   <link rel="stylesheet" href="minimalistic-theme.css?v=8" />
   <link rel="stylesheet" href="claymorphism-theme.css?v=22" />
@@ -4460,27 +4460,28 @@
         <button class="modal-close" onclick="closeModal('modal-schedules')"><i data-lucide="x"></i></button>
       </div>
 
-      <div class="modal-body">
-        <!-- Always-visible About / Rules Box (scrolls naturally with content) -->
-        <div id="sched-help-details" style="background: rgba(255, 214, 10, 0.12); border: 2px solid var(--black); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-size: 12px; line-height: 1.55; color: var(--text); box-shadow: 2px 2px 0 var(--black);">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-            <strong style="font-size:11.5px; text-transform:uppercase; letter-spacing:0.5px; display:inline-flex; align-items:center; gap:5px;"><i data-lucide="info" style="width:14px;height:14px;"></i> About Day Schedules</strong>
-            <span id="sched-limit-badge" style="font-size:11px; font-weight:800; background:var(--bg-card); border:1.5px solid var(--black); padding:2px 8px; border-radius:999px;">0 / 5 Used</span>
-          </div>
-          <ul style="margin:0 0 0 16px; padding:0;">
-            <li><strong>Limits:</strong> Free = <strong>5</strong> schedules, Premium = <strong>15</strong> schedules &bull; Max <strong>5 categories</strong>/schedule &bull; Max <strong>10 tasks</strong>/category.</li>
-            <li><strong>Auto-Merge:</strong> Runs when you open the app on matching days and merges overlapping schedules into <strong>1 Daily Card</strong>.</li>
-            <li><strong>2-Miss Rule:</strong> Pauses individually after <strong>2 missed runs</strong> (0 scheduled tasks checked). Click <strong>Restart</strong> anytime.</li>
-            <li><strong>Locked Items:</strong> Scheduled names &amp; tasks show a lock icon and can’t be edited; you can still add tasks or delete a category for today.</li>
-          </ul>
-        </div>
-
+      <div class="modal-body add-cat-templates-scroll" id="sched-modal-body">
         <!-- List View -->
         <div id="schedules-list-view">
-          <div class="sched-top-actions">
-            <button type="button" class="btn-primary ripple sched-action-main-btn" onclick="openScheduleForm()" style="background:#c3ffb3; color:#0a0a0a; border:2px solid var(--black); box-shadow:3px 3px 0 var(--black);"><i data-lucide="plus" style="width:15px;height:15px;"></i> Create New Schedule</button>
-            <button type="button" id="sched-list-import-btn" class="btn-primary ripple sched-action-main-btn" onclick="openScheduleImportPicker()" style="background:linear-gradient(135deg, #f5f0eb 0%, #e8dfd5 100%); color:#574c43; border:2px solid var(--black); box-shadow:3px 3px 0 var(--black);"><i data-lucide="file-down" style="width:15px;height:15px;"></i> Import Template</button>
+          <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+            <button type="button" class="btn-primary ripple" onclick="openScheduleForm()" style="width:100%; justify-content:center; padding:16px 18px; font-size:14.5px; font-weight:800; background:#c3ffb3; color:#0a0a0a; border:2px solid var(--black); box-shadow:3px 3px 0 var(--black);"><i data-lucide="plus" style="width:17px;height:17px;"></i> Create New Schedule</button>
+            <button type="button" id="sched-list-import-btn" class="btn-primary ripple" onclick="openScheduleImportPicker()" style="width:100%; justify-content:center; padding:11px 16px; font-size:13px; font-weight:800; background:linear-gradient(135deg, #f5f0eb 0%, #e8dfd5 100%); color:#574c43; border:2px solid var(--black); box-shadow:3px 3px 0 var(--black);"><i data-lucide="file-down" style="width:15px;height:15px;"></i> Import Template</button>
           </div>
+
+          <!-- Always-visible About / Rules Box (placed below action buttons, above saved schedules) -->
+          <div id="sched-help-details" style="background: rgba(255, 214, 10, 0.12); border: 2px solid var(--black); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-size: 12px; line-height: 1.55; color: var(--text); box-shadow: 2px 2px 0 var(--black);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <strong style="font-size:11.5px; text-transform:uppercase; letter-spacing:0.5px; display:inline-flex; align-items:center; gap:5px;"><i data-lucide="info" style="width:14px;height:14px;"></i> About Day Schedules</strong>
+              <span id="sched-limit-badge" style="font-size:11px; font-weight:800; background:var(--bg-card); border:1.5px solid var(--black); padding:2px 8px; border-radius:999px;">0 / 5 Used</span>
+            </div>
+            <ul style="margin:0 0 0 16px; padding:0;">
+              <li><strong>Limits:</strong> Free = <strong>5</strong> schedules, Premium = <strong>15</strong> schedules &bull; Max <strong>5 categories</strong>/schedule &bull; Max <strong>10 tasks</strong>/category.</li>
+              <li><strong>Auto-Merge:</strong> Runs when you open the app on matching days and merges overlapping schedules into <strong>1 Daily Card</strong>.</li>
+              <li><strong>2-Miss Rule:</strong> Pauses individually after <strong>2 missed runs</strong> (0 scheduled tasks checked). Click <strong>Restart</strong> anytime.</li>
+              <li><strong>Locked Items:</strong> Scheduled names &amp; tasks show a lock icon and can’t be edited; you can still add tasks or delete a category for today.</li>
+            </ul>
+          </div>
+
           <div id="schedules-list-container"></div>
         </div>
 
@@ -4539,6 +4540,9 @@
         <button class="btn-primary ripple" onclick="saveScheduleForm(false)" id="sched-save-btn">Save</button>
         <button class="btn-primary ripple" onclick="saveScheduleForm(true)" id="sched-save-rerun-btn" style="display:none; background:var(--yellow); color:#0a0a0a;"><i data-lucide="rotate-cw" style="width:14px;height:14px;"></i> Save &amp; Rerun</button>
       </div>
+      <button type="button" id="sched-list-scroll-hint" onclick="scrollSchedModalDown()" title="Scroll down for more" style="display:none; position:absolute; bottom:12px; left:50%; transform:translateX(-50%); width:30px; height:30px; border-radius:999px; border:1.5px solid var(--black); background:var(--bg-card); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,0.2); align-items:center; justify-content:center; cursor:pointer; z-index:10; opacity:0.92;">
+        <i data-lucide="chevron-down" style="width:16px;height:16px;"></i>
+      </button>
     </div>
   </div>
   <!-- ===== MODAL: Manage Templates ===== -->
@@ -5292,7 +5296,7 @@
   <script type="module" src="js/modules/robot.js"></script>
   <script type="module" src="js/modules/motivation.js"></script>
   <script type="module" src="js/modules/reminders.js"></script>
-  <script type="module" src="js/modules/schedules.js?v=8"></script>
+  <script type="module" src="js/modules/schedules.js?v=11"></script>
   <script type="module" src="js/modules/days.js?v=85"></script>
   <script type="module" src="js/modules/goals.js"></script>
   <script type="module" src="js/modules/groups.js"></script>
