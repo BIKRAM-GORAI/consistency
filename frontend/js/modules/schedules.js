@@ -1,14 +1,72 @@
 // ── Smart Day Schedules Module ──────────────────────────────
 let _cachedSchedules = [];
 let _schedLimit = 5;
+let _schedIsPremium = false;
 let _editingScheduleId = null;
 let _schedDraftCategories = [];
 let _schedSelectedWeekdays = [1, 3, 5];
 let _schedSelectedMonthlyDates = [];
 let _lastScheduleSyncDate = '';
+let _isSavingSchedule = false;
+const _schedActionInFlight = new Set();
 
 const MAX_SCHED_CATEGORIES = 5;
 const MAX_SCHED_TASKS_PER_CAT = 10;
+const SCHED_REVALIDATE_MS = 30000;
+
+function getSchedCacheKey() {
+  const uid = window.userId || localStorage.getItem('userId') || 'anon';
+  return `sched_cache_${uid}`;
+}
+
+function readSchedCache() {
+  try {
+    const raw = localStorage.getItem(getSchedCacheKey());
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.schedules)) return parsed;
+  } catch (e) {}
+  return null;
+}
+
+function writeSchedCache(schedules, limit, isPremium) {
+  try {
+    localStorage.setItem(getSchedCacheKey(), JSON.stringify({
+      schedules: schedules || [],
+      limit: limit || _schedLimit || 5,
+      isPremium: Boolean(isPremium),
+      ts: Date.now(),
+    }));
+  } catch (e) {}
+}
+
+function updateSchedLimitBadge() {
+  const limitEl = document.getElementById('sched-limit-badge');
+  if (limitEl) {
+    limitEl.textContent = `${_cachedSchedules.length} / ${_schedLimit} Used (${_schedIsPremium ? 'Premium' : 'Free'})`;
+  }
+}
+
+async function applyDayUpdateLocally(dayObj) {
+  if (!dayObj || !dayObj._id) return;
+  try {
+    if (!Array.isArray(window.allDays)) window.allDays = [];
+    const idx = window.allDays.findIndex(d => String(d._id) === String(dayObj._id) || d.date === dayObj.date);
+    if (idx >= 0) {
+      window.allDays[idx] = dayObj;
+    } else {
+      window.allDays.unshift(dayObj);
+    }
+    if (window.localDb?.days) {
+      await window.localDb.days.put(dayObj).catch(() => {});
+    }
+    if (typeof window.renderDays === 'function') {
+      await window.renderDays();
+    }
+  } catch (err) {
+    console.warn('applyDayUpdateLocally error:', err);
+  }
+}
 
 function getLocalTodayStr() {
   const now = new Date();
@@ -28,7 +86,7 @@ function showScheduledLockInfo() {
 }
 
 async function syncTodaySchedulesOnOpen(force = false) {
-  if (!navigator.onLine || !window.API || !window.apiFetch) return null;
+  if (!navigator.onLine || typeof window.API === 'undefined' || !window.apiFetch) return null;
   const todayStr = getLocalTodayStr();
   if (!force && _lastScheduleSyncDate === todayStr) return null;
 
@@ -43,6 +101,15 @@ async function syncTodaySchedulesOnOpen(force = false) {
       const names = res.newlyPaused.map(s => s.name).join(', ');
       if (typeof window.showToast === 'function') {
         window.showToast(`Schedule paused after 2 missed runs: ${names}. Open Schedules to restart.`, 'warning');
+      }
+      if (typeof window.checkPersonalNotifications === 'function') {
+        window.checkPersonalNotifications(1);
+      }
+      // Invalidate cache timestamp so next modal open picks up paused status
+      const cached = readSchedCache();
+      if (cached) {
+        cached.ts = 0;
+        try { localStorage.setItem(getSchedCacheKey(), JSON.stringify(cached)); } catch (e) {}
       }
     }
     return res;
@@ -67,7 +134,7 @@ async function openSchedulesModal() {
     modal.style.display = 'flex';
   }
   cancelScheduleForm();
-  await loadSchedulesList();
+  loadSchedulesList();
   if (window.lucide) window.lucide.createIcons({ root: modal });
 }
 
@@ -77,22 +144,46 @@ function toggleScheduleHelpDetails() {
   box.style.display = box.style.display === 'none' ? 'block' : 'none';
 }
 
-async function loadSchedulesList() {
+async function loadSchedulesList(forceRefresh = false) {
   const listEl = document.getElementById('schedules-list-container');
-  const limitEl = document.getElementById('sched-limit-badge');
   if (!listEl) return;
 
-  listEl.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-muted); font-weight:700;">Loading schedules...</div>';
+  const cached = readSchedCache();
+  if (cached) {
+    _cachedSchedules = cached.schedules;
+    _schedLimit = cached.limit || 5;
+    _schedIsPremium = Boolean(cached.isPremium);
+    updateSchedLimitBadge();
+    renderSchedulesList();
+
+    // Skip network call if cache is still fresh unless forced
+    if (!forceRefresh && (Date.now() - (cached.ts || 0)) < SCHED_REVALIDATE_MS) {
+      return;
+    }
+  } else {
+    listEl.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-muted); font-weight:700;">Loading schedules...</div>';
+  }
+
   try {
     const data = await window.apiFetch(`${window.API}/api/schedules`);
-    _cachedSchedules = data?.schedules || [];
-    _schedLimit = data?.limit || 5;
-    if (limitEl) {
-      limitEl.textContent = `${_cachedSchedules.length} / ${_schedLimit} Used (${data?.isPremium ? 'Premium' : 'Free'})`;
+    const freshSchedules = data?.schedules || [];
+    const freshLimit = data?.limit || 5;
+    const freshPremium = Boolean(data?.isPremium);
+
+    const prevJson = JSON.stringify(_cachedSchedules);
+    _cachedSchedules = freshSchedules;
+    _schedLimit = freshLimit;
+    _schedIsPremium = freshPremium;
+    writeSchedCache(freshSchedules, freshLimit, freshPremium);
+    updateSchedLimitBadge();
+
+    if (!cached || prevJson !== JSON.stringify(freshSchedules)) {
+      renderSchedulesList();
     }
-    renderSchedulesList();
   } catch (err) {
-    listEl.innerHTML = `<p style="color:var(--red); font-weight:700; text-align:center; padding:16px;">Failed to load schedules: ${window.escHtml(err.message || 'Error')}</p>`;
+    if (!cached) {
+      listEl.innerHTML = `<p style="color:var(--red); font-weight:700; text-align:center; padding:16px;">Failed to load schedules: ${window.escHtml(err.message || 'Error')}</p>`;
+    }
   }
 }
 
@@ -233,7 +324,6 @@ async function openScheduleForm(editId = null, openTemplatesPicker = false) {
     if (recSelect) recSelect.value = 'daily';
     _schedSelectedWeekdays = [1, 3, 5];
     _schedSelectedMonthlyDates = [1];
-    // Do NOT prefill any categories or tasks by default
     _schedDraftCategories = [];
   }
 
@@ -251,6 +341,25 @@ async function openScheduleForm(editId = null, openTemplatesPicker = false) {
 
 function showScheduleManualMode() {
   toggleScheduleTemplatesPanel(false);
+}
+
+function renderSchedTemplatesList(listEl, templates) {
+  if (!templates.length) {
+    listEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted); font-weight:700;">No saved templates found. You can add categories manually below.</div>';
+    return;
+  }
+  listEl.innerHTML = templates.map(t => {
+    const cats = (t.categories || []).length;
+    const tasks = (t.categories || []).reduce((acc, c) => acc + (c.tasks || []).length, 0);
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 10px; border:2px solid var(--black); border-radius:8px; background:var(--bg-card);">
+        <div style="min-width:0;">
+          <div style="font-weight:800; font-size:13px; color:var(--text);">${window.escHtml(t.name)}</div>
+          <div style="font-size:11px; color:var(--text-muted);">${cats} categories &bull; ${tasks} tasks</div>
+        </div>
+        <button type="button" class="btn-primary" style="padding:5px 12px; font-size:11.5px; flex-shrink:0;" onclick="importTemplateIntoSchedule('${t._id}')">Use Template</button>
+      </div>`;
+  }).join('');
 }
 
 async function toggleScheduleTemplatesPanel(forceState = null) {
@@ -271,29 +380,32 @@ async function toggleScheduleTemplatesPanel(forceState = null) {
 
   const listEl = document.getElementById('sched-templates-list');
   if (!listEl) return;
-  listEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted); font-weight:700;">Loading saved templates...</div>';
+
+  if (Array.isArray(window._schedTemplatesCache) && window._schedTemplatesCache.length > 0) {
+    renderSchedTemplatesList(listEl, window._schedTemplatesCache);
+  } else if (window.localDb?.templates) {
+    const cachedTpls = await window.localDb.templates.toArray().catch(() => []);
+    if (cachedTpls.length) {
+      window._schedTemplatesCache = cachedTpls;
+      renderSchedTemplatesList(listEl, cachedTpls);
+    } else {
+      listEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted); font-weight:700;">Loading saved templates...</div>';
+    }
+  } else {
+    listEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted); font-weight:700;">Loading saved templates...</div>';
+  }
 
   try {
     const templates = await window.apiFetch(`${window.API}/api/templates`);
     window._schedTemplatesCache = Array.isArray(templates) ? templates : [];
-    if (!window._schedTemplatesCache.length) {
-      listEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted); font-weight:700;">No saved templates found. You can add categories manually below.</div>';
-      return;
+    if (window.localDb?.templates && window._schedTemplatesCache.length) {
+      window.localDb.templates.clear().then(() => window.localDb.templates.bulkPut(window._schedTemplatesCache)).catch(() => {});
     }
-    listEl.innerHTML = window._schedTemplatesCache.map(t => {
-      const cats = (t.categories || []).length;
-      const tasks = (t.categories || []).reduce((acc, c) => acc + (c.tasks || []).length, 0);
-      return `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 10px; border:2px solid var(--black); border-radius:8px; background:var(--bg-card);">
-          <div style="min-width:0;">
-            <div style="font-weight:800; font-size:13px; color:var(--text);">${window.escHtml(t.name)}</div>
-            <div style="font-size:11px; color:var(--text-muted);">${cats} categories &bull; ${tasks} tasks</div>
-          </div>
-          <button type="button" class="btn-primary" style="padding:5px 12px; font-size:11.5px; flex-shrink:0;" onclick="importTemplateIntoSchedule('${t._id}')">Use Template</button>
-        </div>`;
-    }).join('');
+    renderSchedTemplatesList(listEl, window._schedTemplatesCache);
   } catch (err) {
-    listEl.innerHTML = '<div style="font-size:12px; color:var(--red); font-weight:700;">Failed to load templates.</div>';
+    if (!window._schedTemplatesCache?.length) {
+      listEl.innerHTML = '<div style="font-size:12px; color:var(--red); font-weight:700;">Failed to load templates.</div>';
+    }
   }
 }
 
@@ -429,7 +541,6 @@ function handleSchedInputKeydown(e, cIdx, tIdx) {
   if (e.key === 'Enter') {
     e.preventDefault();
     if (tIdx === -1) {
-      // Category input -> focus its first task
       const firstTask = document.querySelector(`.sched-nav-input[data-sched-cat="${cIdx}"][data-sched-task="0"]`);
       if (firstTask) firstTask.focus();
       return;
@@ -495,6 +606,8 @@ function removeSchedDraftTask(cIdx, tIdx) {
 }
 
 async function saveScheduleForm(rerun = false) {
+  if (_isSavingSchedule) return;
+
   const name = (document.getElementById('sched-name-input')?.value || '').trim();
   const recurrenceType = document.getElementById('sched-recurrence-select')?.value || 'daily';
   const categories = _schedDraftCategories
@@ -526,6 +639,14 @@ async function saveScheduleForm(rerun = false) {
     if (!confirmed) return;
   }
 
+  const saveBtn = document.getElementById('sched-save-btn');
+  const saveRerunBtn = document.getElementById('sched-save-rerun-btn');
+  const prevSaveText = saveBtn ? saveBtn.textContent : 'Save';
+
+  _isSavingSchedule = true;
+  if (saveBtn) { saveBtn.disabled = true; if (!rerun) saveBtn.textContent = 'Saving...'; }
+  if (saveRerunBtn) { saveRerunBtn.disabled = true; if (rerun) saveRerunBtn.textContent = 'Rerunning...'; }
+
   const todayStr = getLocalTodayStr();
   const payload = {
     name,
@@ -544,6 +665,10 @@ async function saveScheduleForm(rerun = false) {
         method: 'PATCH',
         body: JSON.stringify(payload),
       });
+      if (res?.schedule) {
+        _cachedSchedules = _cachedSchedules.map(s => String(s._id) === String(res.schedule._id) ? res.schedule : s);
+        writeSchedCache(_cachedSchedules, _schedLimit, _schedIsPremium);
+      }
       if (rerun) {
         window.showToast(
           res?.rerunApplied
@@ -551,9 +676,9 @@ async function saveScheduleForm(rerun = false) {
             : 'Schedule saved! Today does not match the repeat pattern, so it will run on the next matching day.',
           'success'
         );
-        if (res?.day && typeof window.loadDays === 'function') {
+        if (res?.day) {
           _lastScheduleSyncDate = todayStr;
-          window.loadDays(1);
+          await applyDayUpdateLocally(res.day);
         }
       } else {
         window.showToast('Schedule saved!', 'success');
@@ -563,60 +688,120 @@ async function saveScheduleForm(rerun = false) {
         method: 'POST',
         body: JSON.stringify(payload),
       });
+      if (res?.schedule) {
+        _cachedSchedules = [res.schedule, ..._cachedSchedules];
+        writeSchedCache(_cachedSchedules, _schedLimit, _schedIsPremium);
+      }
       window.showToast(res?.day ? 'Schedule created & added to today’s card!' : 'Schedule created!', 'success');
-      if (res?.day && typeof window.loadDays === 'function') {
+      if (res?.day) {
         _lastScheduleSyncDate = todayStr;
-        window.loadDays(1);
+        await applyDayUpdateLocally(res.day);
       }
     }
     cancelScheduleForm();
-    await loadSchedulesList();
+    updateSchedLimitBadge();
+    renderSchedulesList();
   } catch (err) {
     window.showToast(err.message || 'Failed to save schedule.', 'error');
+  } finally {
+    _isSavingSchedule = false;
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = prevSaveText; }
+    if (saveRerunBtn) { saveRerunBtn.disabled = false; saveRerunBtn.innerHTML = '<i data-lucide="rotate-cw" style="width:14px;height:14px;"></i> Save &amp; Rerun'; }
   }
 }
 
 async function restartScheduleItem(id) {
+  if (_schedActionInFlight.has(id)) return;
+  _schedActionInFlight.add(id);
+
+  const prevSnapshot = _cachedSchedules.map(s => ({ ...s }));
+  _cachedSchedules = _cachedSchedules.map(s => String(s._id) === String(id)
+    ? { ...s, status: 'active', consecutiveMisses: 0 }
+    : s
+  );
+  renderSchedulesList();
+
   try {
     const todayStr = getLocalTodayStr();
     const res = await window.apiFetch(`${window.API}/api/schedules/${id}/restart`, {
       method: 'POST',
       body: JSON.stringify({ todayStr }),
     });
+    if (res?.schedule) {
+      _cachedSchedules = _cachedSchedules.map(s => String(s._id) === String(id) ? res.schedule : s);
+    }
+    writeSchedCache(_cachedSchedules, _schedLimit, _schedIsPremium);
+    renderSchedulesList();
     window.showToast(
       res?.materializedToday
         ? 'Schedule restarted & applied to today’s Daily Card!'
         : 'Schedule restarted! It will run on the next matching date.',
       'success'
     );
-    if (res?.materializedToday && typeof window.loadDays === 'function') {
+    if (res?.day) {
       _lastScheduleSyncDate = todayStr;
-      window.loadDays(1);
+      await applyDayUpdateLocally(res.day);
     }
-    await loadSchedulesList();
   } catch (err) {
+    _cachedSchedules = prevSnapshot;
+    renderSchedulesList();
     window.showToast(err.message || 'Failed to restart schedule.', 'error');
+  } finally {
+    _schedActionInFlight.delete(id);
   }
 }
 
 async function pauseScheduleItem(id) {
+  if (_schedActionInFlight.has(id)) return;
+  _schedActionInFlight.add(id);
+
+  const prevSnapshot = _cachedSchedules.map(s => ({ ...s }));
+  _cachedSchedules = _cachedSchedules.map(s => String(s._id) === String(id)
+    ? { ...s, status: 'paused_manual' }
+    : s
+  );
+  writeSchedCache(_cachedSchedules, _schedLimit, _schedIsPremium);
+  renderSchedulesList();
+  window.showToast('Schedule paused.', 'info');
+
   try {
-    await window.apiFetch(`${window.API}/api/schedules/${id}/pause`, { method: 'POST' });
-    window.showToast('Schedule paused.', 'info');
-    await loadSchedulesList();
+    const res = await window.apiFetch(`${window.API}/api/schedules/${id}/pause`, { method: 'POST' });
+    if (res?.schedule) {
+      _cachedSchedules = _cachedSchedules.map(s => String(s._id) === String(id) ? res.schedule : s);
+      writeSchedCache(_cachedSchedules, _schedLimit, _schedIsPremium);
+    }
   } catch (err) {
+    _cachedSchedules = prevSnapshot;
+    writeSchedCache(_cachedSchedules, _schedLimit, _schedIsPremium);
+    renderSchedulesList();
     window.showToast(err.message || 'Failed to pause schedule.', 'error');
+  } finally {
+    _schedActionInFlight.delete(id);
   }
 }
 
 async function deleteScheduleItem(id) {
+  if (_schedActionInFlight.has(id)) return;
   if (!confirm('Delete this schedule? Existing Daily Cards will not be removed.')) return;
+  _schedActionInFlight.add(id);
+
+  const prevSnapshot = _cachedSchedules.map(s => ({ ...s }));
+  _cachedSchedules = _cachedSchedules.filter(s => String(s._id) !== String(id));
+  writeSchedCache(_cachedSchedules, _schedLimit, _schedIsPremium);
+  updateSchedLimitBadge();
+  renderSchedulesList();
+  window.showToast('Schedule deleted.', 'info');
+
   try {
     await window.apiFetch(`${window.API}/api/schedules/${id}`, { method: 'DELETE' });
-    window.showToast('Schedule deleted.', 'info');
-    await loadSchedulesList();
   } catch (err) {
+    _cachedSchedules = prevSnapshot;
+    writeSchedCache(_cachedSchedules, _schedLimit, _schedIsPremium);
+    updateSchedLimitBadge();
+    renderSchedulesList();
     window.showToast(err.message || 'Failed to delete schedule.', 'error');
+  } finally {
+    _schedActionInFlight.delete(id);
   }
 }
 
@@ -638,9 +823,9 @@ window.updateSchedDraftTask = updateSchedDraftTask;
 window.addSchedDraftCategory = addSchedDraftCategory;
 window.removeSchedDraftCat = removeSchedDraftCat;
 window.addSchedDraftTask = addSchedDraftTask;
-window.handleSchedInputKeydown = handleSchedInputKeydown;
 window.removeSchedDraftTask = removeSchedDraftTask;
 window.saveScheduleForm = saveScheduleForm;
+window.handleSchedInputKeydown = handleSchedInputKeydown;
 window.restartScheduleItem = restartScheduleItem;
 window.pauseScheduleItem = pauseScheduleItem;
 window.deleteScheduleItem = deleteScheduleItem;

@@ -11011,7 +11011,8 @@ body.is-offline #btn-open-schedules {
   50% { transform: translate(-50%, -4px); }
 }
 
-#add-cat-scroll-hint {
+#add-cat-scroll-hint,
+#sched-list-scroll-hint {
   animation: addCatScrollBounce 1.5s ease-in-out infinite;
 }
 

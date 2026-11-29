@@ -1,6 +1,7 @@
 const Schedule = require('../models/Schedule');
 const Day = require('../models/Day');
 const User = require('../models/User');
+const AdminMessageLog = require('../models/AdminMessageLog');
 
 const FREE_SCHEDULE_LIMIT = 5;
 const PREMIUM_SCHEDULE_LIMIT = 15;
@@ -496,6 +497,31 @@ const syncTodaySchedules = async (req, res) => {
         s.lastGeneratedDayId = dayDoc._id;
         return s.save();
       }));
+    }
+
+    if (newlyPaused.length > 0) {
+      try {
+        const user = await User.findById(userId).select('email name').lean();
+        const names = newlyPaused.map(s => s.name).join(', ');
+        const safeNames = names.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const bodyText = `Your schedule${newlyPaused.length > 1 ? 's' : ''} (${names}) ${newlyPaused.length > 1 ? 'were' : 'was'} paused after 2 missed runs with no completed tasks. Open Day Schedules and click Restart anytime to resume.`;
+        const bodyHtml = `<p style="margin:0;line-height:1.6;">Your schedule${newlyPaused.length > 1 ? 's' : ''} (<strong>${safeNames}</strong>) ${newlyPaused.length > 1 ? 'were' : 'was'} paused after <strong>2 missed runs</strong> with no completed scheduled tasks.<br><br>Open <strong>Day Schedules</strong> and click <strong>Restart</strong> anytime to resume.</p>`;
+        await AdminMessageLog.create({
+          batchId: `sched_pause_${userId}_${Date.now()}`,
+          type: 'personal',
+          recipientId: userId,
+          recipientEmail: user?.email || 'user@consistency.local',
+          recipientName: user?.name || '',
+          subject: `Schedule Paused: ${names}`,
+          bodyHtml,
+          bodyText,
+          mode: 'html',
+          deliveryStatus: 'sent',
+          readInApp: false,
+        });
+      } catch (notifErr) {
+        console.warn('[syncTodaySchedules in-app notification error]', notifErr.message);
+      }
     }
 
     res.json({ day: dayDoc, newlyPaused, materializedCount });
