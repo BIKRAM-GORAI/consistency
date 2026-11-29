@@ -2034,6 +2034,33 @@ module.exports = {
       });
       await newChangelog.save();
       res.status(201).json(newChangelog);
+
+      // Also broadcast an in-app notification ("New Notification" popup) to all active users
+      (async () => {
+        try {
+          const users = await User.find({ isBot: { $ne: true } }).select('_id email name').lean();
+          if (!users.length) return;
+          const batchId = `changelog_${newChangelog._id}`;
+          const subject = type === 'major' ? '🚀 New Feature Update!' : '✨ App Update';
+          const safeHtml = `<p style="margin:0;line-height:1.6;">${String(message).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</p>`;
+          const logs = users.map(u => ({
+            batchId,
+            type: 'bulk',
+            recipientId: u._id,
+            recipientEmail: u.email || '',
+            recipientName: u.name || '',
+            subject,
+            bodyHtml: safeHtml,
+            bodyText: String(message),
+            mode: 'inapp',
+            deliveryStatus: 'sent',
+            readInApp: false,
+          }));
+          await AdminMessageLog.insertMany(logs, { ordered: false });
+        } catch (notifErr) {
+          console.error('[createAdminChangelog in-app broadcast error]', notifErr);
+        }
+      })();
     } catch (err) {
       res.status(500).json({ message: 'Server error creating changelog.', error: err.message });
     }

@@ -1720,7 +1720,7 @@ function renderPodiumCard(user, rank) {
   `;
 
   card.onclick = () => {
-    openQuickView(user.username);
+    openQuickView(user.username, user);
   };
 
   return card;
@@ -1960,7 +1960,7 @@ function renderLeaderboardItem(user, rank, isSpotlight = false) {
   `;
 
   card.onclick = () => {
-    openQuickView(user.username);
+    openQuickView(user.username, user);
   };
 
   return card;
@@ -2120,6 +2120,12 @@ function updateAllAiInsightButtons() {
  */
 function updateOfflineButtonState(forceOffline = false) {
   const isOnline = !forceOffline && navigator.onLine;
+  const schedBtn = document.getElementById('btn-open-schedules');
+  if (schedBtn) {
+    schedBtn.title = isOnline
+      ? 'Manage Day Schedules'
+      : 'Online mode only — Internet connection required';
+  }
   if (isOnline) {
     document.body.classList.remove('is-offline');
     // Also explicitly re-enable any buttons that had disabled=true set (belt + suspenders)

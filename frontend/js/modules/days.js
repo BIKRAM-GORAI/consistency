@@ -301,6 +301,9 @@ async function loadDays(page = 1) {
 
   const fetchStartTime = Date.now();
   try {
+    if (page === 1 && typeof window.syncTodaySchedulesOnOpen === 'function') {
+      await window.syncTodaySchedulesOnOpen();
+    }
     const data = await window.apiFetch(`${window.API}/api/days?page=${page}&limit=${window.daysPerPage}`);
     
     // Sync fresh Weekly & Monthly Summaries from server on page 1 load
@@ -703,10 +706,16 @@ async function renderDays(appendOnly = false) {
     const addBtnRow = document.createElement('div');
     addBtnRow.className = 'add-day-inline-row';
     addBtnRow.innerHTML = `
-      <button class="add-day-inline-btn ripple" onclick="openAddDayModal()" id="add-day-inline-btn">
-        <span class="plus-icon">＋</span>
-        <span>New Day Card</span>
-      </button>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px;">
+        <button class="add-day-inline-btn ripple" onclick="openAddDayModal()" id="add-day-inline-btn">
+          <span class="plus-icon">＋</span>
+          <span>New Day Card</span>
+        </button>
+        <button class="btn-ghost ripple" onclick="openSchedulesModal()" id="btn-open-schedules" title="${navigator.onLine ? 'Manage Day Schedules' : 'Online mode only — Internet connection required'}" style="padding:10px 18px; font-weight:800; border:2.5px solid var(--black); border-radius:10px; box-shadow:3px 3px 0 var(--black); display:inline-flex; align-items:center; gap:6px; background:var(--bg-card); color:var(--text); cursor:pointer;">
+          <i data-lucide="calendar-clock" style="width:16px;height:16px;"></i>
+          <span>Schedules</span>
+        </button>
+      </div>
       <p class="streak-info-text" style="font-size: 11px; font-weight: 800; color: var(--text-muted); margin-top: 10px; text-align: center; text-transform: uppercase; letter-spacing: 0.5px;">
         <i data-lucide="flame" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px; color: var(--coral);"></i>
         Maintain your streak! Complete at least 1 task daily.
@@ -1005,11 +1014,16 @@ function buildDayCard(day, preLoadedAchievements = null, cardIndex = 0) {
             <span class="goal-task-lock-badge" style="margin-left:auto; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:700; background:rgba(16,185,129,0.12); color:#10b981; border:1px solid #10b981; text-transform:uppercase;">Goal Task</span>
           </div>`;
       } else if (isEditable) {
+        const isScheduledTask = Boolean(task.scheduleId);
+        const taskActionBtn = isScheduledTask
+          ? ''
+          : `<button class="btn-del-task" onclick="deleteTask('${day._id}','${cat._id}','${task._id}')" title="Delete task"><i data-lucide="trash-2"></i></button>`;
+
         if (isFuture) {
           tasksHTML += `
             <div class="task-item">
               <span class="task-title" style="padding-left: 0;">${window.escHtml(task.title)}</span>
-              <button class="btn-del-task" onclick="deleteTask('${day._id}','${cat._id}','${task._id}')" title="Delete task"><i data-lucide="trash-2"></i></button>
+              ${taskActionBtn}
             </div>`;
         } else {
           tasksHTML += `
@@ -1019,7 +1033,7 @@ function buildDayCard(day, preLoadedAchievements = null, cardIndex = 0) {
                 onchange="toggleTask('${day._id}','${cat._id}','${task._id}',this.checked); this.blur();"
                 id="chk-${task._id}" />
               <label class="task-title" for="chk-${task._id}">${window.escHtml(task.title)}</label>
-              <button class="btn-del-task" onclick="deleteTask('${day._id}','${cat._id}','${task._id}')" title="Delete task"><i data-lucide="trash-2"></i></button>
+              ${taskActionBtn}
             </div>`;
         }
       } else {
@@ -1033,8 +1047,11 @@ function buildDayCard(day, preLoadedAchievements = null, cardIndex = 0) {
     }
 
     const completedCount = cat.tasks.filter(t => t.completed).length;
+    const isScheduledCat = Boolean(cat.scheduleId);
     const editCatBtn = (isEditable && !isLeetCode && !isGoalCat)
-      ? `<button class="btn-edit-cat ripple" onclick="openEditCategoryModal('${day._id}','${cat._id}')" title="Edit category"><i data-lucide="edit-3"></i></button>`
+      ? (isScheduledCat
+          ? `<button type="button" class="btn-lock-sched" onclick="showScheduledLockInfo('category')" title="Locked by schedule"><i data-lucide="lock" style="width:14px;height:14px;"></i></button>`
+          : `<button class="btn-edit-cat ripple" onclick="openEditCategoryModal('${day._id}','${cat._id}')" title="Edit category"><i data-lucide="edit-3"></i></button>`)
       : '';
     const delCatBtn = (isEditable && !isLeetCode)
       ? `<button class="btn-del-cat" onclick="deleteCategory('${day._id}','${cat._id}')" title="Delete category"><i data-lucide="trash-2"></i></button>`
@@ -2461,8 +2478,164 @@ function openAddCategoryModal(dayId) {
   document.getElementById('new-cat-name').value = '';
   document.getElementById('new-cat-tasks-builder').innerHTML = '';
   addNewCatTaskField();
+  switchAddCatMode('manual');
   openModal('modal-add-category');
+  if (window.lucide) lucide.createIcons({ root: document.getElementById('modal-add-category') });
 }
+
+async function switchAddCatMode(mode = 'manual') {
+  const manualSec = document.getElementById('add-cat-manual-section');
+  const importSec = document.getElementById('add-cat-import-section');
+  const submitBtn = document.getElementById('submit-cat-btn');
+  const manualBtn = document.getElementById('add-cat-mode-manual-btn');
+  const importBtn = document.getElementById('add-cat-mode-import-btn');
+
+  const isImport = mode === 'import';
+  if (manualSec) manualSec.style.display = isImport ? 'none' : 'block';
+  if (importSec) importSec.style.display = isImport ? 'block' : 'none';
+  if (submitBtn) submitBtn.style.display = isImport ? 'none' : 'inline-flex';
+  if (manualBtn) manualBtn.style.opacity = isImport ? '0.78' : '1';
+  if (importBtn) importBtn.style.opacity = isImport ? '1' : '0.85';
+
+  if (isImport) {
+    await loadTemplatesForExistingDay();
+  }
+}
+
+async function loadTemplatesForExistingDay() {
+  const listEl = document.getElementById('add-cat-templates-list');
+  if (!listEl) return;
+
+  listEl.innerHTML = '<div style="text-align:center; padding:18px; color:var(--text-muted); font-weight:700;">Loading templates...</div>';
+
+  try {
+    let templates = [];
+    if (navigator.onLine) {
+      templates = await window.apiFetch(`${window.API}/api/templates`);
+      if (Array.isArray(templates) && window.localDb?.templates) {
+        await window.localDb.templates.clear();
+        await window.localDb.templates.bulkPut(templates);
+      }
+    } else if (window.localDb?.templates) {
+      templates = await window.localDb.templates.toArray();
+    }
+
+    window._addCatTemplatesCache = Array.isArray(templates) ? templates : [];
+
+    if (!window._addCatTemplatesCache.length) {
+      listEl.innerHTML = `
+        <div style="text-align:center; padding:20px; border:2px dashed var(--black); border-radius:10px; background:var(--bg-muted); font-size:12px; font-weight:700; color:var(--text-muted);">
+          ${navigator.onLine ? 'No saved templates yet. Save a Daily Card as a template first!' : 'No cached templates available offline.'}
+        </div>`;
+      return;
+    }
+
+    listEl.innerHTML = window._addCatTemplatesCache.map(t => {
+      const catCount = (t.categories || []).length;
+      const taskCount = (t.categories || []).reduce((sum, c) => sum + (c.tasks || []).length, 0);
+      const preview = (t.categories || []).slice(0, 3).map(c => window.escHtml(c.name)).join(' • ');
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:2px solid var(--black); border-radius:10px; background:var(--bg-card); box-shadow:2px 2px 0 var(--black); flex-wrap:wrap;">
+          <div style="min-width:0; flex:1 1 160px;">
+            <div style="font-weight:900; font-size:13.5px; color:var(--text); word-break:break-word;">${window.escHtml(t.name)}</div>
+            <div style="font-size:11px; color:var(--text-muted); font-weight:700; margin-top:2px;">${catCount} categories &bull; ${taskCount} tasks</div>
+            ${preview ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px; word-break:break-word;">${preview}</div>` : ''}
+          </div>
+          <button type="button" class="btn-primary ripple" style="padding:7px 14px; font-size:11.5px; flex-shrink:0;" onclick="importTemplateIntoExistingDay('${t._id}')">Import &amp; Merge</button>
+        </div>`;
+    }).join('');
+
+    const updateAddCatScrollHint = () => {
+      const hintBtn = document.getElementById('add-cat-scroll-hint');
+      if (!hintBtn) return;
+      const hasMore = (listEl.scrollHeight - listEl.clientHeight) > 8 &&
+        (listEl.scrollTop + listEl.clientHeight) < (listEl.scrollHeight - 10);
+      hintBtn.style.display = hasMore ? 'flex' : 'none';
+    };
+    listEl.onscroll = updateAddCatScrollHint;
+    requestAnimationFrame(() => {
+      updateAddCatScrollHint();
+      if (window.lucide) lucide.createIcons({ root: document.getElementById('add-cat-import-section') });
+    });
+  } catch (err) {
+    console.error('Load templates for add category error:', err);
+    listEl.innerHTML = '<div style="color:var(--red); font-weight:700; text-align:center; padding:14px;">Failed to load templates.</div>';
+  }
+}
+
+async function importTemplateIntoExistingDay(templateId) {
+  if (window.checkEmailVerificationBlocked && window.checkEmailVerificationBlocked()) return;
+
+  const dayId = window.activeDayIdForCategory;
+  const day = (window.allDays || []).find(d => d._id === dayId);
+  const tpl = (window._addCatTemplatesCache || []).find(t => String(t._id) === String(templateId));
+  if (!day || !tpl) return;
+
+  const updatedCategories = (day.categories || []).map(c => ({
+    ...c,
+    tasks: [...(c.tasks || [])],
+  }));
+
+  let addedCats = 0;
+  let mergedTasks = 0;
+
+  for (const tCat of (tpl.categories || [])) {
+    const tName = (tCat.name || '').trim();
+    if (!tName) continue;
+
+    const existingCat = updatedCategories.find(
+      c => c.name.trim().toLowerCase() === tName.toLowerCase() && !c.isLeetCode && !c.isGoal
+    );
+
+    if (existingCat) {
+      const existingTitles = new Set((existingCat.tasks || []).map(t => t.title.trim().toLowerCase()));
+      for (const tTask of (tCat.tasks || [])) {
+        const title = (tTask.title || '').trim();
+        if (title && !existingTitles.has(title.toLowerCase())) {
+          existingCat.tasks.push({ _id: `temp_task_${Date.now()}_${Math.random()}`, title, completed: false });
+          existingTitles.add(title.toLowerCase());
+          mergedTasks++;
+        }
+      }
+    } else {
+      const newTasks = (tCat.tasks || [])
+        .map(t => ({ _id: `temp_task_${Date.now()}_${Math.random()}`, title: (t.title || '').trim(), completed: false }))
+        .filter(t => t.title);
+      updatedCategories.push({
+        _id: `temp_cat_${Date.now()}_${Math.random()}`,
+        name: tName,
+        tasks: newTasks,
+      });
+      addedCats++;
+      mergedTasks += newTasks.length;
+    }
+  }
+
+  if (addedCats === 0 && mergedTasks === 0) {
+    window.showToast('All categories and tasks from this template are already in this card.', 'info');
+    return;
+  }
+
+  day.categories = updatedCategories;
+  day.lastLocalEdit = Date.now();
+  await window.localDb.days.put(day);
+  window.syncManager.addToQueue('PUT', 'days', dayId, { categories: updatedCategories });
+  updateTodayCacheIfMatches(day);
+
+  closeModal('modal-add-category');
+  const oldCard = document.getElementById(`day-card-${dayId}`);
+  if (oldCard) {
+    const newCard = buildDayCard(day);
+    if (window.gsap) gsap.set(newCard, { opacity: 0, y: 10 });
+    oldCard.replaceWith(newCard);
+    if (window.gsap) gsap.to(newCard, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out', clearProps: 'all' });
+    requestAnimationFrame(() => requestAnimationFrame(() => animateProgressBar(`pct-fill-${dayId}`, window.calcProgress(day.categories))));
+  }
+  window.showToast(`Template "${tpl.name}" merged into card!`, 'success');
+}
+
+window.switchAddCatMode = switchAddCatMode;
+window.importTemplateIntoExistingDay = importTemplateIntoExistingDay;
 
 function addNewCatTaskField() {
   const builder = document.getElementById('new-cat-tasks-builder');

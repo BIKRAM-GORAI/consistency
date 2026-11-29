@@ -603,6 +603,11 @@ const TaskSchema = new mongoose.Schema({
   metadata: {
     type: mongoose.Schema.Types.Mixed,
     default: {}
+  },
+  scheduleId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Schedule',
+    default: null,
   }
 }, { strict: false }); // Allow additional fields
 
@@ -743,6 +748,11 @@ const CategorySchema = new mongoose.Schema({
     type: String,
     required: true,
     trim: true,
+  },
+  scheduleId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Schedule',
+    default: null,
   },
   tasks: [TaskSchema],
 });
@@ -937,6 +947,10 @@ const DaySchema = new mongoose.Schema(
         type: mongoose.Schema.Types.ObjectId,
       }],
     },
+    appliedScheduleIds: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Schedule',
+    }],
   },
   { timestamps: true }
 );

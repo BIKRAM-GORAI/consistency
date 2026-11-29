@@ -2451,5 +2451,35 @@
   transform: translateY(0) !important;
 }
 
+/* ── DM Contacts Search Bar (preserve left padding for search icon) ── */
+[data-theme="claymorphism"] #dm-search-contacts {
+  padding-left: 42px !important;
+}
+
+/* ── Day Schedules & Add Category Import Template Button (matches Claymorphism Voice-to-Task earthy tone) ── */
+[data-theme="claymorphism"] #sched-list-import-btn,
+[data-theme="claymorphism"] #sched-mode-import-btn,
+[data-theme="claymorphism"] #add-cat-mode-import-btn {
+  background: linear-gradient(135deg, #f5f0eb 0%, #e8dfd5 100%) !important;
+  color: #574c43 !important;
+  border: none !important;
+  border-radius: 18px !important;
+  box-shadow: inset 3px 3px 6px rgba(255, 255, 255, 0.90),
+              inset -3px -3px 6px rgba(87, 76, 67, 0.18),
+              0 4px 12px rgba(87, 76, 67, 0.12) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+[data-theme="claymorphism"] #sched-list-import-btn:hover,
+[data-theme="claymorphism"] #sched-mode-import-btn:hover,
+[data-theme="claymorphism"] #add-cat-mode-import-btn:hover {
+  transform: translateY(-2px) scale(1.01) !important;
+  box-shadow: inset 3px 3px 6px rgba(255, 255, 255, 0.95),
+              inset -3px -3px 6px rgba(87, 76, 67, 0.22),
+              0 6px 16px rgba(87, 76, 67, 0.16) !important;
+}
+
+
+
 
 

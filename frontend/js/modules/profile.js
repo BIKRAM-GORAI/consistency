@@ -12,12 +12,6 @@ async function openProfileModal() {
   const voiceBtn = document.getElementById('central-voice-btn-container');
   if (voiceBtn) voiceBtn.style.display = 'none';
   openModal('modal-profile');
-  
-  if (latestChangelogDate) {
-    localStorage.setItem('dismissedOuterChangelogDot', latestChangelogDate);
-    const outerDot = document.getElementById('profile-red-dot');
-    if (outerDot) outerDot.style.display = 'none';
-  }
 
   // Clear sensitive fields
   document.getElementById('profile-old-password').value = '';
@@ -2799,6 +2793,15 @@ async function submitUserIssueReport(event) {
 // Feature Changelog
 let latestChangelogDate = null;
 let allChangelogsList = [];
+let _hasUnseenChangelog = false;
+
+function syncUnifiedAvatarIndicator() {
+  const showDot = (_personalNotifUnreadCount > 0) || _hasUnseenChangelog;
+  const navChip = document.getElementById('nav-user-chip');
+  const avatarDot = document.getElementById('profile-notif-dot');
+  if (navChip) navChip.classList.toggle('has-unread-notif', showDot);
+  if (avatarDot) avatarDot.style.display = showDot ? 'block' : 'none';
+}
 
 async function checkChangelogNotifications(user) {
   try {
@@ -2807,12 +2810,12 @@ async function checkChangelogNotifications(user) {
     const changelogs = await res.json();
     allChangelogsList = changelogs;
     
-    const outerDot = document.getElementById('profile-red-dot');
     const innerDot = document.getElementById('changelog-btn-red-dot');
     
     if (changelogs.length === 0) {
-      if (outerDot) outerDot.style.display = 'none';
+      _hasUnseenChangelog = false;
       if (innerDot) innerDot.style.display = 'none';
+      syncUnifiedAvatarIndicator();
       return;
     }
     
@@ -2828,17 +2831,16 @@ async function checkChangelogNotifications(user) {
     const latestTime = new Date(latest.createdAt).getTime();
     
     if (latestTime > lastViewedTime) {
+      _hasUnseenChangelog = true;
       if (innerDot) innerDot.style.display = 'block';
-      
-      const dismissed = localStorage.getItem('dismissedOuterChangelogDot');
-      if (dismissed === latest.createdAt) {
-        if (outerDot) outerDot.style.display = 'none';
-      } else {
-        if (outerDot) outerDot.style.display = 'block';
-      }
+      syncUnifiedAvatarIndicator();
+      const unseenFeatures = changelogs.filter(c => new Date(c.createdAt).getTime() > lastViewedTime).length || 1;
+      triggerDesktopFeaturePopup(unseenFeatures);
     } else {
-      if (outerDot) outerDot.style.display = 'none';
+      _hasUnseenChangelog = false;
       if (innerDot) innerDot.style.display = 'none';
+      syncUnifiedAvatarIndicator();
+      dismissDesktopFeaturePopup();
     }
   } catch (err) {
     console.error('Error checking changelog notifications:', err);
@@ -2846,10 +2848,11 @@ async function checkChangelogNotifications(user) {
 }
 
 async function openChangelogModal() {
-  const outerDot = document.getElementById('profile-red-dot');
+  _hasUnseenChangelog = false;
   const innerDot = document.getElementById('changelog-btn-red-dot');
-  if (outerDot) outerDot.style.display = 'none';
   if (innerDot) innerDot.style.display = 'none';
+  syncUnifiedAvatarIndicator();
+  dismissDesktopFeaturePopup();
   
   const currentTimestamp = latestChangelogDate || new Date().toISOString();
   localStorage.setItem('dismissedOuterChangelogDot', currentTimestamp);
@@ -2882,7 +2885,7 @@ function renderChangelogList(changelogs) {
     return;
   }
   
-  changelogs.forEach(item => {
+  changelogs.forEach((item, index) => {
     const itemEl = document.createElement('div');
     itemEl.className = `changelog-item ${item.type}`;
     
@@ -2894,10 +2897,15 @@ function renderChangelogList(changelogs) {
     
     const badgeText = item.type === 'major' ? 'MAJOR UPDATE' : 'UPDATE';
     const badgeClass = `changelog-badge ${item.type}`;
+    const latestBadgeHtml = index === 0
+      ? `<span style="background:#16a34a; color:#ffffff; border:1.5px solid #0a0a0a; border-radius:999px; padding:2px 9px; font-size:10px; font-weight:900; letter-spacing:0.5px; text-transform:uppercase; margin-left:6px;">LATEST</span>`
+      : '';
     
     itemEl.innerHTML = `
       <div class="changelog-meta">
-        <span class="${badgeClass}">${badgeText}</span>
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+          <span class="${badgeClass}">${badgeText}</span>${latestBadgeHtml}
+        </div>
         <span class="changelog-date">${dateStr}</span>
       </div>
       <div class="changelog-message">${window.escapeHTML(item.message)}</div>
@@ -2937,6 +2945,75 @@ function dismissDesktopNotifPopup(event) {
 function handleDesktopNotifPopupClick() {
   dismissDesktopNotifPopup();
   openPersonalNotificationsModal();
+}
+
+let _featurePopupTimer = null;
+let _featurePopupShownThisLoad = false;
+
+function dismissDesktopFeaturePopup(event) {
+  if (event) event.stopPropagation();
+  if (_featurePopupTimer) {
+    clearTimeout(_featurePopupTimer);
+    _featurePopupTimer = null;
+  }
+  const popup = document.getElementById('desktop-feature-popup');
+  if (popup) popup.classList.remove('show');
+}
+
+function handleDesktopFeaturePopupClick() {
+  dismissDesktopFeaturePopup();
+  openChangelogModal();
+}
+
+function triggerDesktopFeaturePopup(unseenCount = 1) {
+  if (window.innerWidth <= 768 || !unseenCount || unseenCount <= 0 || _featurePopupShownThisLoad) return;
+  const popup = document.getElementById('desktop-feature-popup');
+  if (!popup) return;
+  _featurePopupShownThisLoad = true;
+
+  let attempts = 0;
+  const waitUntilReady = () => {
+    attempts++;
+    const splash = document.getElementById('web-splash');
+    const greeting = document.getElementById('greeting-mist-overlay');
+    const splashVisible = splash && splash.style.display !== 'none' && !splash.classList.contains('hide');
+    const greetingVisible = greeting && greeting.style.display !== 'none';
+
+    if ((splashVisible || greetingVisible) && attempts < 40) {
+      setTimeout(waitUntilReady, 250);
+      return;
+    }
+
+    if (window.innerWidth <= 768) return;
+
+    const titleEl = document.getElementById('desktop-feature-popup-title');
+    if (titleEl) {
+      titleEl.textContent = `${unseenCount} New Feature${unseenCount === 1 ? '' : 's'}`;
+    }
+
+    if (typeof lucide !== 'undefined') lucide.createIcons({ root: popup });
+    popup.classList.add('show');
+
+    if (_featurePopupTimer) clearTimeout(_featurePopupTimer);
+    _featurePopupTimer = setTimeout(() => dismissDesktopFeaturePopup(), 4000);
+
+    if (!popup.dataset.hoverBound) {
+      popup.dataset.hoverBound = '1';
+      popup.addEventListener('mouseenter', () => {
+        if (_featurePopupTimer) {
+          clearTimeout(_featurePopupTimer);
+          _featurePopupTimer = null;
+        }
+      });
+      popup.addEventListener('mouseleave', () => {
+        if (popup.classList.contains('show')) {
+          _featurePopupTimer = setTimeout(() => dismissDesktopFeaturePopup(), 2500);
+        }
+      });
+    }
+  };
+
+  waitUntilReady();
 }
 
 function triggerDesktopNotifPopup(unreadCount) {
@@ -2996,14 +3073,11 @@ function updatePersonalNotifIndicators(unreadCount) {
   _personalNotifUnreadCount = unreadCount || 0;
   const hasUnread = _personalNotifUnreadCount > 0;
 
-  const navChip = document.getElementById('nav-user-chip');
-  const avatarDot = document.getElementById('profile-notif-dot');
+  syncUnifiedAvatarIndicator();
   const btn = document.getElementById('btn-personal-notifications');
   const btnDot = document.getElementById('notif-btn-red-dot');
   const pill = document.getElementById('notif-unread-pill');
 
-  if (navChip) navChip.classList.toggle('has-unread-notif', hasUnread);
-  if (avatarDot) avatarDot.style.display = hasUnread ? 'block' : 'none';
   if (btn) btn.classList.toggle('has-unread-notif', hasUnread);
   if (btnDot) btnDot.style.display = hasUnread ? 'block' : 'none';
   if (pill) {
@@ -3582,5 +3656,7 @@ window.shuffleMotivationPreview = shuffleMotivationPreview;
 window.sendEmailVerificationOtp = sendEmailVerificationOtp;
 window.confirmEmailVerification = confirmEmailVerification;
 window.updateEmailVerificationUI = updateEmailVerificationUI;
+window.dismissDesktopFeaturePopup = dismissDesktopFeaturePopup;
+window.handleDesktopFeaturePopupClick = handleDesktopFeaturePopupClick;
 
 console.log("[Module] profile.js loaded and Profile bound to window");

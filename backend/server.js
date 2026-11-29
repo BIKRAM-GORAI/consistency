@@ -10,6 +10,7 @@ const { generalLimiter, authLimiter, dataModificationLimiter, readOnlyLimiter } 
 
 const authRoutes        = require('./routes/authRoutes');
 const dayRoutes         = require('./routes/dayRoutes');
+const scheduleRoutes    = require('./routes/scheduleRoutes');
 const goalRoutes        = require('./routes/goalRoutes');
 const groupRoutes       = require('./routes/groupRoutes');
 const achievementRoutes = require('./routes/achievementRoutes');
@@ -231,6 +232,7 @@ app.use('/api/auth', authRoutes); // Other auth routes
 
 // Protected routes (authentication required) with appropriate rate limiting
 app.use('/api/days',         authenticateToken, dataModificationLimiter, dayRoutes);
+app.use('/api/schedules',    authenticateToken, dataModificationLimiter, scheduleRoutes);
 app.use('/api/goals',        authenticateToken, dataModificationLimiter, goalRoutes);
 app.use('/api/groups',       authenticateToken, dataModificationLimiter, groupRoutes);
 app.use('/api/achievements', authenticateToken, dataModificationLimiter, achievementRoutes);
