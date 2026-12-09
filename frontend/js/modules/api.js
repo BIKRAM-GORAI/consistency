@@ -437,10 +437,11 @@ const syncManager = {
                 if (window.allDays) {
                   const idx = window.allDays.findIndex(d => d._id === item.localId);
                   if (idx !== -1) {
-                    if (remainingForThis > 0) {
-                      // There are pending local edits (e.g. task completed) waiting to sync!
+                    const localDay = window.allDays[idx];
+                    const hasNewerLocalEdit = Boolean(localDay?.lastLocalEdit && localDay.lastLocalEdit > (item.timestamp || 0));
+                    if (remainingForThis > 0 || hasNewerLocalEdit) {
+                      // There are pending or newer local edits (e.g. task completed while POST was in flight)!
                       // Do NOT overwrite local task completion state with the initial creation response!
-                      const localDay = window.allDays[idx];
                       localDay._id = mainId;
                       // Update subdocument IDs from server while preserving local task completion state
                       if (localDay.categories && response.categories) {

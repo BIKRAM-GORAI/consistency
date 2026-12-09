@@ -23,7 +23,7 @@ messaging.onBackgroundMessage((payload) => {
   console.log('[SW] Background message received:', payload);
 });
 
-const CACHE_NAME = 'consistency-cache-v185'; // Bumped for markChangelogViewed future-timestamp fix
+const CACHE_NAME = 'consistency-cache-v186'; // Bumped for temp-card POST sync race fix in api.js
 const STATIC_ASSETS = [
   '/',
   'index.html',
