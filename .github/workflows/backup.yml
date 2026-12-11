@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Install Dependencies (MongoDB Tools & Rclone)
+      - name: Install Dependencies (MongoDB Tools, 7z & Rclone)
         run: |
           sudo apt-get update
-          sudo apt-get install -y gnupg rclone
+          sudo apt-get install -y p7zip-full rclone
           wget -q https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2204-x86_64-100.9.4.deb
           sudo apt-get install -y ./mongodb-database-tools-ubuntu2204-x86_64-100.9.4.deb
           rm -f ./mongodb-database-tools-ubuntu2204-x86_64-100.9.4.deb
@@ -26,22 +26,30 @@ jobs:
           ${{ secrets.RCLONE_CONFIG_DATA }}
           EOF
 
-      - name: Export and Encrypt MongoDB
+      - name: Export and Zip MongoDB
         env:
           MONGO_URI: ${{ secrets.MONGO_URI }}
           PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          # Set to "true" to enable AES-256 password protection using BACKUP_ENCRYPTION_KEY
+          ENABLE_ZIP_PASSWORD: "false"
         run: |
           TIMESTAMP=$(date +"%Y-%m-%d_morning")
-          DUMP_FILE="mongodb_backup_${TIMESTAMP}.archive.gz"
+          DUMP_DIR="mongodb_dump_${TIMESTAMP}"
+          ZIP_FILE="mongodb_backup_${TIMESTAMP}.zip"
           
           echo "Starting morning mongodump..."
-          mongodump --uri="$MONGO_URI" --archive="$DUMP_FILE" --gzip
+          mongodump --uri="$MONGO_URI" --out="$DUMP_DIR"
           
-          echo "Encrypting backup archive with GPG AES-256..."
-          gpg --batch --yes --passphrase "$PASSPHRASE" --symmetric --cipher-algo AES256 "$DUMP_FILE"
+          if [ "$ENABLE_ZIP_PASSWORD" = "true" ]; then
+            echo "Creating AES-256 password-protected zip..."
+            7z a -tzip -mem=AES256 -p"$PASSPHRASE" "$ZIP_FILE" "./$DUMP_DIR"/*
+          else
+            echo "Creating standard zip (no password)..."
+            7z a -tzip "$ZIP_FILE" "./$DUMP_DIR"/*
+          fi
           
-          rm -f "$DUMP_FILE"
-          echo "BACKUP_FILE=${DUMP_FILE}.gpg" >> $GITHUB_ENV
+          rm -rf "$DUMP_DIR"
+          echo "BACKUP_FILE=${ZIP_FILE}" >> $GITHUB_ENV
 
       - name: Upload to Google Drive (Zero GitHub Artifacts)
         run: |
