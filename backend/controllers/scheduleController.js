@@ -8,6 +8,27 @@ const PREMIUM_SCHEDULE_LIMIT = 15;
 const MAX_CATEGORIES_PER_SCHEDULE = 5;
 const MAX_TASKS_PER_CATEGORY = 10;
 
+function isUserPremium(user) {
+  return Boolean(
+    user &&
+    user.subscriptionTier === 'premium' &&
+    (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > new Date())
+  );
+}
+
+/**
+ * When a user is on the Free tier, delete their oldest schedules beyond
+ * FREE_SCHEDULE_LIMIT so only the latest 5 remain.
+ */
+async function pruneExcessSchedulesIfFree(userId, isPremium, preloadedSchedulesDesc = null) {
+  if (isPremium) return preloadedSchedulesDesc;
+  const list = preloadedSchedulesDesc || await Schedule.find({ userId }).sort({ createdAt: -1 }).select('_id').lean();
+  if (list.length <= FREE_SCHEDULE_LIMIT) return list;
+  const excessIds = list.slice(FREE_SCHEDULE_LIMIT).map(s => s._id);
+  await Schedule.deleteMany({ _id: { $in: excessIds }, userId });
+  return list.slice(0, FREE_SCHEDULE_LIMIT);
+}
+
 function isValidDateStr(str) {
   return typeof str === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(str);
 }
@@ -109,12 +130,13 @@ const getSchedules = async (req, res) => {
   try {
     const userId = req.user.userId;
     const [user, schedules] = await Promise.all([
-      User.findById(userId).select('isPremium').lean(),
+      User.findById(userId).select('subscriptionTier subscriptionExpiresAt').lean(),
       Schedule.find({ userId }).sort({ createdAt: -1 }).lean(),
     ]);
-    const isPremium = Boolean(user?.isPremium);
+    const isPremium = isUserPremium(user);
     const limit = isPremium ? PREMIUM_SCHEDULE_LIMIT : FREE_SCHEDULE_LIMIT;
-    res.json({ schedules, limit, isPremium, used: schedules.length });
+    const keptSchedules = await pruneExcessSchedulesIfFree(userId, isPremium, schedules);
+    res.json({ schedules: keptSchedules, limit, isPremium, used: keptSchedules.length });
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
@@ -125,14 +147,17 @@ const createSchedule = async (req, res) => {
   try {
     const userId = req.user.userId;
     const [user, existingCount] = await Promise.all([
-      User.findById(userId).select('isPremium').lean(),
+      User.findById(userId).select('subscriptionTier subscriptionExpiresAt').lean(),
       Schedule.countDocuments({ userId }),
     ]);
 
-    const isPremium = Boolean(user?.isPremium);
+    const isPremium = isUserPremium(user);
     const limit = isPremium ? PREMIUM_SCHEDULE_LIMIT : FREE_SCHEDULE_LIMIT;
+    const effectiveCount = (!isPremium && existingCount > FREE_SCHEDULE_LIMIT)
+      ? (await pruneExcessSchedulesIfFree(userId, false)).length
+      : existingCount;
 
-    if (existingCount >= limit) {
+    if (effectiveCount >= limit) {
       return res.status(403).json({
         message: isPremium
           ? `Premium limit reached (${limit} schedules max).`
@@ -407,6 +432,11 @@ const syncTodaySchedules = async (req, res) => {
     const todayStr = req.body?.todayStr;
     if (!isWithin36HourWindow(todayStr)) {
       return res.status(400).json({ message: 'Invalid or out-of-window todayStr.' });
+    }
+
+    const user = await User.findById(userId).select('subscriptionTier subscriptionExpiresAt').lean();
+    if (!isUserPremium(user)) {
+      await pruneExcessSchedulesIfFree(userId, false);
     }
 
     const activeSchedules = await Schedule.find({ userId, status: 'active' });
